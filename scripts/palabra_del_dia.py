@@ -37,6 +37,7 @@ import argparse
 import datetime as dt
 import re
 import html
+from itertools import groupby
 import json
 import os
 import pathlib
@@ -146,10 +147,15 @@ def numero_del_dia(fecha: dt.date, desde: dt.date) -> int:
 
 def numero_social(lista: list[dict], desde: dt.date, anterior: dt.date,
                   fecha: dt.date, turno: int) -> int | None:
-    """Avanza por el vocabulario ilustrado pendiente del canal."""
+    """Avanza por las unidades pendientes hasta la primera sin imágenes."""
     primero = numero_del_dia(desde, anterior)
-    ilustradas = [n for n, palabra in enumerate(lista, 1)
-                  if n >= primero and palabra.get("dibujo")]
+    pendientes = enumerate(lista[primero - 1:], primero)
+    ilustradas = []
+    for _, entradas in groupby(pendientes, key=lambda entrada: entrada[1]["dia"].unidad):
+        unidad = [n for n, palabra in entradas if palabra.get("dibujo")]
+        if not unidad:
+            break
+        ilustradas.extend(unidad)
     indice = (fecha - desde).days * 3 + turno
     return ilustradas[indice] if 0 <= indice < len(ilustradas) else None
 
