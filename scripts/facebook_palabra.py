@@ -67,8 +67,12 @@ def texto(p: dict, t: dict, dominio: str) -> str:
     pulsable solo, y además así se ve a dónde lleva antes de tocarlo.
     """
     lineas = ["%s — %s" % (p["es"], p["ru"])]
+    practica = t.get("practica", {}).get(p["es"])
     if p.get("ejemplo"):
         lineas += ["", p["ejemplo"]]
+    if practica:
+        lineas[-1] += f" — {practica['traduccion']}"
+        lineas += ["", f"💬 {practica['pregunta']}"]
     d = p["dia"]
     if dominio:
         url = "%s/semana-%02d/dia-%d.html" % (dominio, d.semana, d.dia)
@@ -89,6 +93,8 @@ def _pedido(p: dict, cuerpo: str, pagina: str, n: int,
     """
     tarjeta = palabra_del_dia._tarjeta(p, taller)
     if tarjeta is None:
+        if os.environ.get("TARJETA_SOCIAL_FOTO"):
+            raise RuntimeError("No se pudo dibujar la tarjeta de Facebook.")
         return "%s/feed" % pagina, {"message": cuerpo}, {}
 
     if p.get("mp3") and palabra_del_dia.toca_video(n):

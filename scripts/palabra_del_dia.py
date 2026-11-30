@@ -44,6 +44,7 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
+from zoneinfo import ZoneInfo
 
 RAIZ = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ / "scripts"))
@@ -143,6 +144,16 @@ def numero_del_dia(fecha: dt.date, desde: dt.date) -> int:
     return (fecha - desde).days + 1
 
 
+def numero_social(lista: list[dict], desde: dt.date, anterior: dt.date,
+                  fecha: dt.date, turno: int) -> int | None:
+    """Avanza por el vocabulario ilustrado pendiente del canal."""
+    primero = numero_del_dia(desde, anterior)
+    ilustradas = [n for n, palabra in enumerate(lista, 1)
+                  if n >= primero and palabra.get("dibujo")]
+    indice = (fecha - desde).days * 3 + turno
+    return ilustradas[indice] if 0 <= indice < len(ilustradas) else None
+
+
 def del_dia(lista: list[dict], n: int) -> dict | None:
     """La palabra número `n`, o `None` si el canal ya dio la vuelta entera.
 
@@ -160,8 +171,12 @@ def texto(p: dict, t: dict, dominio: str) -> str:
     test de nivel y por la misma razón."""
     e = html.escape
     lineas = [f"<b>{e(p['es'])}</b> — {e(p['ru'])}"]
+    practica = t.get("practica", {}).get(p["es"])
     if p.get("ejemplo"):
         lineas += ["", f"<i>{e(p['ejemplo'])}</i>"]
+    if practica:
+        lineas[-1] += f" — {e(practica['traduccion'])}"
+        lineas += ["", f"💬 {e(practica['pregunta'])}"]
     d = p["dia"]
     if dominio:
         url = f"{dominio}/semana-{d.semana:02d}/dia-{d.dia}.html"
@@ -181,7 +196,7 @@ def texto(p: dict, t: dict, dominio: str) -> str:
 # Por el NÚMERO de publicación y no por el día de la semana: así reparte
 # mitad y mitad exactas, y se sabe de antemano cuál toca.
 def toca_video(n: int) -> bool:
-    return n % 2 == 0
+    return not os.environ.get("TARJETA_SOCIAL_FOTO") and n % 2 == 0
 
 
 def _tarjeta(p: dict, taller: pathlib.Path):
@@ -211,6 +226,8 @@ def _pedido(p: dict, cuerpo: str, canal: str, n: int = 1,
     archivos: dict[str, pathlib.Path] = {}
 
     tarjeta = _tarjeta(p, taller) if taller is not None else None
+    if tarjeta is None and os.environ.get("TARJETA_SOCIAL_FOTO"):
+        raise RuntimeError("No se pudo dibujar la tarjeta de Telegram.")
     if tarjeta is not None:
         import tarjeta_palabra
 
@@ -304,12 +321,37 @@ def main(argv=None) -> int:
     ap.add_argument("--dia", help="la fecha a publicar (AAAA-MM-DD); por defecto, hoy")
     ap.add_argument("--numero", type=int, help="salta la fecha y pide la publicación N")
     ap.add_argument("--telegram", action="store_true", help="publica de verdad")
+    ap.add_argument("--numero-social", metavar="CRON",
+                    help="imprime el número de la publicación ilustrada del turno")
     a = ap.parse_args(argv)
 
     cfg = construir_sitio.cargar_config()
     t = construir_sitio.cargar_textos()["canal"]
     tg = cfg.get("telegram") or {}
     lista = palabras(cfg)
+
+    if a.numero_social is not None:
+        if a.numero is not None:
+            if del_dia(lista, a.numero) is None:
+                ap.error("el número de publicación no existe")
+            print(a.numero)
+            return 0
+        horas = (8, 13, 19)
+        ahora = dt.datetime.now(ZoneInfo("Europe/Madrid"))
+        fecha = dt.date.fromisoformat(a.dia) if a.dia else ahora.date()
+        if a.numero_social:
+            turno = horas.index(int(a.numero_social.split()[1]))
+        else:
+            turno = sum(ahora.hour * 60 + ahora.minute >= h * 60 + 17
+                        for h in horas)
+            turno = max(0, turno - 1)
+        n = numero_social(lista, dt.date.fromisoformat(tg["ilustradas_desde"]),
+                          dt.date.fromisoformat(tg["desde"]), fecha, turno)
+        if n is not None:
+            print(n)
+        else:
+            print("No hay una palabra ilustrada para ese turno.", file=sys.stderr)
+        return 0
 
     if a.numero:
         n = a.numero

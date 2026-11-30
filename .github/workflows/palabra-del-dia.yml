@@ -20,16 +20,18 @@ name: palabra del día
 
 on:
   schedule:
-    # 06:17 UTC: media mañana en Alemania y en España, que es donde está el
-    # público. El minuto no es redondo a propósito: a las en punto se juntan
-    # los crones de medio GitHub y la cita se retrasa.
-    - cron: "17 6 * * *"
+    - cron: "17 8 * * *"
+      timezone: Europe/Madrid
+    - cron: "17 13 * * *"
+      timezone: Europe/Madrid
+    - cron: "17 19 * * *"
+      timezone: Europe/Madrid
   # Para probarlo de un botón sin esperar a mañana. Hace falta: el envío no
   # se puede comprobar desde el contenedor donde se escribió esto.
   workflow_dispatch:
     inputs:
       numero:
-        description: "publicación concreta (vacío = la que toca por la fecha)"
+        description: "publicación concreta (vacío = la que toca en Madrid)"
         required: false
 
 # Para que Instagram pueda subir la tarjeta a una *release* del propio
@@ -108,18 +110,31 @@ jobs:
             echo "fb=si" >> "$GITHUB_OUTPUT"
           fi
 
-      # Primero se enseña lo que va a salir, SIEMPRE, y en su propio paso: así
-      # el registro de la corrida dice qué se publicó aunque el envío falle, y
-      # un día sin canal deja igualmente escrito qué tocaba.
+      - name: elegir la publicación
+        id: entrada
+        env:
+          CRON: ${{ github.event.schedule }}
+          NUM: ${{ inputs.numero }}
+        run: |
+          n=$(python scripts/palabra_del_dia.py --numero-social "${CRON:-}" ${NUM:+--numero "$NUM"})
+          echo "numero=$n" >> "$GITHUB_OUTPUT"
+
       - name: qué toca hoy
-        run: python scripts/palabra_del_dia.py ${{ github.event.inputs.numero && format('--numero {0}', github.event.inputs.numero) || '' }}
+        if: steps.entrada.outputs.numero != ''
+        env:
+          NUM: ${{ steps.entrada.outputs.numero }}
+          TARJETA_SOCIAL_FOTO: "1"
+        run: python scripts/palabra_del_dia.py --numero "$NUM"
 
       - name: publicar
-        if: steps.hay.outputs.listo == 'si'
+        if: steps.hay.outputs.listo == 'si' && steps.entrada.outputs.numero != ''
+        continue-on-error: true
         env:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CANAL: ${{ secrets.TELEGRAM_CANAL }}
-        run: python scripts/palabra_del_dia.py --telegram ${{ github.event.inputs.numero && format('--numero {0}', github.event.inputs.numero) || '' }}
+          NUM: ${{ steps.entrada.outputs.numero }}
+          TARJETA_SOCIAL_FOTO: "1"
+        run: python scripts/palabra_del_dia.py --telegram --numero "$NUM"
 
       # La misma palabra en la página de Facebook. En su propio paso y no
       # junto al de Telegram por una razón concreta: si fueran uno solo, un
@@ -130,12 +145,14 @@ jobs:
       # trabajo queda en amarillo y no en rojo —el canal sí publicó— pero el
       # motivo queda escrito en el registro.
       - name: y en Facebook
-        if: steps.hay.outputs.fb == 'si'
+        if: steps.hay.outputs.fb == 'si' && steps.entrada.outputs.numero != ''
         continue-on-error: true
         env:
           FB_TOKEN: ${{ secrets.FB_TOKEN }}
           FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
-        run: python scripts/facebook_palabra.py --publicar ${{ github.event.inputs.numero && format('--numero {0}', github.event.inputs.numero) || '' }}
+          NUM: ${{ steps.entrada.outputs.numero }}
+          TARJETA_SOCIAL_FOTO: "1"
+        run: python scripts/facebook_palabra.py --publicar --numero "$NUM"
 
       # La tarjeta para Instagram, alojada aparte. Instagram no admite un
       # archivo subido —solo una URL pública que pueda ir a buscar—, así
@@ -149,13 +166,13 @@ jobs:
       # segundo después del otro y terminen hablando de publicaciones
       # distintas, aunque en la práctica los separen solo unos segundos.
       - name: la tarjeta para Instagram
-        if: steps.hay.outputs.fb == 'si'
+        if: steps.hay.outputs.fb == 'si' && steps.entrada.outputs.numero != ''
         id: ig
         env:
           GH_TOKEN: ${{ github.token }}
-          NUM: ${{ github.event.inputs.numero }}
+          NUM: ${{ steps.entrada.outputs.numero }}
         run: |
-          n=$(python scripts/instagram_palabra.py --numero-de-hoy ${NUM:+--numero "$NUM"})
+          n="$NUM"
           mkdir -p ig
           python scripts/instagram_palabra.py --dibujar "ig/$n.jpg" --numero "$n"
           gh release view ig-media >/dev/null 2>&1 || gh release create ig-media \

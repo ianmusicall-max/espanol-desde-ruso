@@ -125,6 +125,7 @@ redes:
 telegram:
   canal: ""
   desde: "2026-10-31"
+  ilustradas_desde: "2026-11-30"
 
 # Personaje virtual del curso. Su identidad no corresponde al autor humano.
 especialista:
