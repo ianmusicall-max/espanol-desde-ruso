@@ -464,11 +464,29 @@ class TestElSitio(unittest.TestCase):
         pagina = (destino / "semana-01" / "dia-1.html").read_text(encoding="utf-8")
         self.assertLess(pagina.index("localStorage.getItem('tema')"), pagina.index("</head>"))
 
-    def test_sin_anuncios_configurados_no_se_carga_nada_de_terceros(self):
+    def _sin_terceros(self):
+        """La configuración real con TODO lo de terceros apagado a mano.
+
+        Es la misma lección que `TestLaPublicidad._con()` aprendió el
+        2026-10-27, y aquí no se aplicó: estas tres pruebas partían de
+        `web/sitio.yaml` y solo apagaban AdSense, así que su significado
+        dependía de que las demás ranuras estuvieran vacías POR CASUALIDAD. El
+        día que se pegó el bloque de Yandex (2026-12-09) las tres se pusieron
+        en rojo sin que nadie hubiera tocado el generador: Yandex se quedó con
+        la cabecera —que es la regla de «un hueco, una red»— y donde la prueba
+        contaba tres `adsbygoogle` había dos.
+
+        Lo que se prueba y lo que corre tienen que ser lo que la prueba DICE,
+        no lo que hubiera en producción ese día."""
         cfg = construir_sitio.cargar_config()
-        cfg["adsense"]["cliente"] = ""
-        cfg["analitica"]["google"] = ""
-        destino = self._construir(cfg)
+        cfg["adsense"] = {"cliente": "", "bloques": {}}
+        cfg["analitica"] = {"google": ""}
+        cfg["yandex"] = {"bloques": {}}
+        cfg["contador"] = {"endpoint": ""}
+        return cfg
+
+    def test_sin_anuncios_configurados_no_se_carga_nada_de_terceros(self):
+        destino = self._construir(self._sin_terceros())
         for nombre in ("index.html", "es/index.html", "en/kurs.html", "semana-01/dia-1.html"):
             pagina = (destino / nombre).read_text(encoding="utf-8")
             for rastro in ("adsbygoogle", "googlesyndication", "googletagmanager", 'id="cookies"'):
@@ -479,7 +497,7 @@ class TestElSitio(unittest.TestCase):
                           (carpeta / "privacy.html").read_text(encoding="utf-8"))
 
     def test_con_anuncios_configurados_aparecen_y_el_aviso_de_cookies_tambien(self):
-        cfg = construir_sitio.cargar_config()
+        cfg = self._sin_terceros()
         cfg["adsense"]["cliente"] = "ca-pub-0000000000000000"
         cfg["adsense"]["bloques"] = {"cabecera": "111", "dentro": "222", "pie": "333"}
         destino = self._construir(cfg)
@@ -498,7 +516,7 @@ class TestElSitio(unittest.TestCase):
             self.assertNotIn(self.textos[i]["privacidad"]["sin_cookies_texto"][:40], privacidad)
 
     def test_un_bloque_sin_identificador_no_deja_hueco(self):
-        cfg = construir_sitio.cargar_config()
+        cfg = self._sin_terceros()
         cfg["adsense"]["cliente"] = "ca-pub-0000000000000000"
         cfg["adsense"]["bloques"] = {"cabecera": "111", "dentro": "", "pie": ""}
         destino = self._construir(cfg)
