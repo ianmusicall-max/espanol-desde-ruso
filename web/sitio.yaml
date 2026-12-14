@@ -101,6 +101,24 @@ yandex:
     dentro: ""         # entre la teoría y los ejercicios — vacía a propósito
     pie: "R-A-20290424-2"        # al final del texto
 
+# Verificación de propiedad ante los buscadores. Cada uno da una cadena y la
+# busca en una etiqueta <meta> de la PORTADA; vacío = no se escribe nada.
+#
+# No es analítica y no carga NADA de terceros: es una cadena de texto dentro
+# del HTML, así que no toca la política de privacidad ni el aviso de cookies.
+#
+# Va SOLO en la portada de cada idioma y no en las 394 páginas. Los dos
+# buscadores miran la raíz del sitio, así que repetirla en cada lección serían
+# 394 copias de una etiqueta que nadie lee.
+#
+#   yandex: Yandex Webmaster (webmaster.yandex.com) -> «Meta tag», la cadena
+#           del content, no la etiqueta entera.
+#   google: Search Console, si algún día se verifica por meta en vez de por
+#           el registro DNS que ya se usó.
+verificacion:
+  yandex: ""           # la cadena de content="..."
+  google: ""           # idem
+
 # Google Analytics. Vacío = sin analítica y sin cookies.
 analitica:
   google: ""           # G-XXXXXXXXXX

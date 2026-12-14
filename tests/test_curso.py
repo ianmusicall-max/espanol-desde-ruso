@@ -3814,6 +3814,71 @@ class TestLaClaveDeLosEjercicios(unittest.TestCase):
         self.assertIn(f'data-ocultar="{html.escape(L["clave_ocultar"])}"', p)
 
 
+class TestLaVerificacionDeLosBuscadores(unittest.TestCase):
+    """La etiqueta con la que Yandex Webmaster y Search Console comprueban que
+    el sitio es tuyo.
+
+    Es la puerta de entrada al buscador de Yandex, que para un curso escrito
+    en ruso pesa más que Google. Lo que se vigila son las tres cosas que se
+    rompen sin avisar: que la etiqueta no llegue a la portada (y la
+    verificación falle sin decir por qué), que se repita en las 394 páginas, y
+    que una cadena mal escrita en el YAML rompa el <head> entero."""
+
+    def _con(self, **verificacion):
+        cfg = copy.deepcopy(construir_sitio.cargar_config())
+        cfg["adsense"] = {"cliente": "", "bloques": {}}
+        cfg["yandex"] = {"bloques": {}}
+        cfg["analitica"] = {"google": ""}
+        cfg["verificacion"] = verificacion
+        destino = pathlib.Path(tempfile.mkdtemp())
+        construir_sitio.construir(destino, cfg, construir_sitio.cargar_textos())
+        return destino
+
+    def test_sin_codigo_no_se_escribe_ninguna_etiqueta(self):
+        portada = (self._con() / "index.html").read_text(encoding="utf-8")
+        self.assertNotIn("yandex-verification", portada)
+        self.assertNotIn("google-site-verification", portada)
+
+    def test_el_codigo_llega_a_la_portada_de_los_tres_idiomas(self):
+        """Yandex mira la raíz del sitio, pero la portada en español y en
+        inglés son portadas igual: si alguien verifica `/es/`, tiene que
+        encontrarla."""
+        destino = self._con(yandex="a1b2c3d4e5f6a7b8")
+        for carpeta in ("", "es", "en"):
+            portada = (destino / carpeta / "index.html").read_text(encoding="utf-8")
+            self.assertIn('<meta name="yandex-verification" content="a1b2c3d4e5f6a7b8">',
+                          portada, carpeta or "ru")
+
+    def test_no_se_repite_en_las_lecciones(self):
+        """Son 394 páginas y los buscadores solo miran la portada: repetirla
+        serían 394 copias de una etiqueta que ningún lector lee."""
+        destino = self._con(yandex="a1b2c3d4e5f6a7b8")
+        for hoja in ("semana-01/dia-1.html", "kurs.html", "privacy.html"):
+            self.assertNotIn("yandex-verification",
+                             (destino / hoja).read_text(encoding="utf-8"), hoja)
+
+    def test_los_dos_buscadores_conviven(self):
+        destino = self._con(yandex="a1b2c3d4e5f6a7b8", google="ZZZ_codigo-de-google")
+        portada = (destino / "index.html").read_text(encoding="utf-8")
+        self.assertIn('name="yandex-verification" content="a1b2c3d4e5f6a7b8"', portada)
+        self.assertIn('name="google-site-verification" content="ZZZ_codigo-de-google"', portada)
+
+    def test_un_codigo_con_comillas_no_rompe_la_portada(self):
+        """Sale de un fichero que edita una persona a mano y se escribe dentro
+        de un atributo. Ante la duda no se escribe la etiqueta: una
+        verificación que falla se repite, un <head> roto se lleva la portada."""
+        for veneno in ('" onload="alert(1)', "a b", "<script>", "x" * 200, ""):
+            portada = (self._con(yandex=veneno) / "index.html").read_text(encoding="utf-8")
+            self.assertNotIn("yandex-verification", portada, repr(veneno))
+
+    def test_no_carga_nada_de_terceros(self):
+        """Es texto dentro del HTML, no un script: no toca la política de
+        privacidad ni enciende el aviso de cookies."""
+        portada = (self._con(yandex="a1b2c3d4e5f6a7b8") / "index.html").read_text(encoding="utf-8")
+        for rastro in ("googlesyndication", "context.js", "googletagmanager", 'id="cookies"'):
+            self.assertNotIn(rastro, portada, rastro)
+
+
 class TestLaRedDeYandex(unittest.TestCase):
     """РСЯ, la otra mitad del público.
 
