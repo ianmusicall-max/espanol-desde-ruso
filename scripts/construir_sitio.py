@@ -2467,6 +2467,31 @@ def cabeza_terceros(cfg: dict) -> str:
     return "".join(partes)
 
 
+VERIFICADORES = {"yandex": "yandex-verification", "google": "google-site-verification"}
+# Lo que un buscador acepta como código de verificación: letras, dígitos,
+# guiones y guiones bajos. Nada más.
+CODIGO_VERIFICACION = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
+
+
+def _verificacion(cfg: dict) -> str:
+    """Las etiquetas <meta> con las que Yandex y Google comprueban que el
+    sitio es tuyo. Vacío = no se escribe ninguna.
+
+    SOLO EN LA PORTADA, que es donde las dos miran: repetirlas en las 394
+    páginas serían 394 copias de una etiqueta que ningún lector lee.
+
+    El código se SANEA, por lo mismo que el identificador de Yandex: sale de
+    un fichero que edita una persona a mano y se escribe dentro de un
+    atributo. Ante cualquier duda, no se escribe la etiqueta: una verificación
+    que falla se repite, una comilla suelta rompe el <head> de la portada."""
+    partes = []
+    for clave, nombre in VERIFICADORES.items():
+        codigo = (cfg.get("verificacion") or {}).get(clave) or ""
+        if CODIGO_VERIFICACION.match(codigo.strip()):
+            partes.append(f'<meta name="{nombre}" content="{codigo.strip()}">')
+    return "".join(partes)
+
+
 def banda_cookies(cfg: dict, t: dict, raiz: str) -> str:
     if not necesita_cookies(cfg):
         return ""
@@ -2676,6 +2701,7 @@ def pagina(cfg, t, idiomas, idioma, titulo, cuerpo, *, descripcion="", pagina_id
             hreflangs.append(f'<link rel="alternate" hreflang="{i["html"]}" href="{d}/{pagina_id or "index.html"}">')
 
     meta = f'<meta name="description" content="{html.escape(descripcion)}">' if descripcion else ""
+    verif = _verificacion(cfg) if pagina_id == "index.html" else ""
     canon = f'<link rel="canonical" href="{html.escape(canonica)}">' if canonica else ""
     og = (f'<meta property="og:type" content="website"><meta property="og:locale" content="{actual["html"]}">'
           f'<meta property="og:title" content="{html.escape(titulo)}">'
@@ -2690,7 +2716,7 @@ def pagina(cfg, t, idiomas, idioma, titulo, cuerpo, *, descripcion="", pagina_id
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{html.escape(titulo)}</title>
-{meta}{canon}{"".join(hreflangs)}{og}{estructura}{_iconos(raiz)}
+{meta}{canon}{verif}{"".join(hreflangs)}{og}{estructura}{_iconos(raiz)}
 <style>{caras(raiz)}{CSS}</style>
 {TEMA_CABEZA}
 {cabeza_terceros(cfg)}
