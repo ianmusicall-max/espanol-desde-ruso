@@ -39,6 +39,7 @@ import plan  # noqa: E402
 import pruebas  # noqa: E402
 import huecos  # noqa: E402
 import quiz_lexico  # noqa: E402
+import lectura  # noqa: E402
 import tarjetas as tarjetas_mod  # noqa: E402
 import validar  # noqa: E402
 # Se importa por `limpiar`: la palabra del índice de imágenes está limpia de
@@ -73,7 +74,7 @@ MANIFIESTO_BARAJA = "baraja.json"
 # scripts/tarjeta_social.py con los dibujos del curso; aquí solo se declara si
 # está, porque un `og:image` que da 404 es peor que ninguno.
 TARJETA_SOCIAL = "img/tarjeta.png"
-EXTENSIONES = ["tables", "fenced_code", "sane_lists", "toc", "attr_list"]
+EXTENSIONES = [ "tables", "fenced_code", "sane_lists", "toc", "attr_list"]
 
 
 class Tachado(markdown.extensions.Extension):
@@ -88,6 +89,20 @@ class Tachado(markdown.extensions.Extension):
         md.inlinePatterns.register(
             markdown.inlinepatterns.SimpleTagInlineProcessor(r"(~~)(.+?)~~", "del"),
             "tachado", 65)
+
+class EnfasisAnidado(markdown.extensions.Extension):
+    """Conserva los contrastes destacados dentro de las frases en cursiva."""
+
+    def extendMarkdown(self, md):
+        md.inlinePatterns.register(
+            markdown.inlinepatterns.SimpleTagInlineProcessor(
+                r"(\*\*)(\*[^*\n]+\* / \*[^*\n]+\*)\*\*", "strong"),
+            "contraste_en_negrita", 80)
+        md.inlinePatterns.register(
+            markdown.inlinepatterns.SimpleTagInlineProcessor(
+                r"(?<!\*)(\*)((?:[^*]|\*\*[^*]+?\*\*)*?\*\*[^*]+?\*\*(?:[^*]|\*\*[^*]+?\*\*)*)\*(?!\*)", "em"),
+            "cursiva_con_negrita", 75)
+
 
 # Las diez caras de Literata (cuerpo) y Onest (títulos y botones), servidas
 # desde ESTE dominio y no desde Google.
@@ -797,6 +812,10 @@ body:has(#cookies) footer.sitio{padding-bottom:10rem}
   flex-wrap:wrap;gap:.75rem;align-items:center;justify-content:center;z-index:30}
 """
 
+CSS += (RAIZ / "web" / "visual.css").read_text(encoding="utf-8")
+CSS += (RAIZ / "web" / "lectura.css").read_text(encoding="utf-8")
+
+
 
 # El tema se aplica ANTES de pintar: si esto fuera al final de la página, el
 # lector que eligió noche vería un fogonazo blanco en cada carga.
@@ -1074,6 +1093,10 @@ PROGRESO_JS = r"""(function(){
           anotarHoy();felicitar();
           if(siguiente){siguiente.classList.add('destacado')}
         }else{saludo.hidden=true;pedirNombre.hidden=true}
+        var registradas=hechas();
+        document.dispatchEvent(new CustomEvent('curso:leccion-marcada',{
+          detail:{numero:n,hechas:registradas,marcada:i<0&&registradas.indexOf(n)>=0}
+        }));
       });
       pintar();caja.appendChild(boton);caja.appendChild(saludo);
 
@@ -1400,6 +1423,28 @@ PROGRESO_JS = r"""(function(){
     }
   }
 
+  var pendiente=0;
+  for(var estadoI=0;estadoI<tarjetas.length;estadoI++){
+    var tarjetaEstado=tarjetas[estadoI];
+    if(tarjetaEstado.classList.contains('completa')){
+      tarjetaEstado.setAttribute('data-estado',T.unidad_completa||'✓');
+    }else{
+      if(pendiente===0){
+        tarjetaEstado.classList.add('actual');
+        tarjetaEstado.setAttribute('data-estado',T.unidad_actual||'→');
+      }else if(pendiente===1){
+        tarjetaEstado.setAttribute('data-estado',T.unidad_siguiente||'→');
+      }
+      pendiente++;
+    }
+    var rotuloEstado=tarjetaEstado.getAttribute('data-estado');
+    if(rotuloEstado){
+      var etiquetaEstado=document.createElement('span');
+      etiquetaEstado.className='estado-unidad';etiquetaEstado.textContent=rotuloEstado;
+      tarjetaEstado.insertBefore(etiquetaEstado,tarjetaEstado.firstChild);
+    }
+  }
+
   // --- el código de respaldo ---
   //
   // El progreso vive en localStorage, que se va con «limpiar datos del
@@ -1521,23 +1566,30 @@ PROGRESO_JS = r"""(function(){
 # 2.600 conexiones y en móvil se nota. Y al empezar una se para la anterior,
 # que es lo que se quiere al ir comparando frases.
 AUDIO_JS = r"""(function(){
-  var sonando=null, reproductor=new Audio();
-  reproductor.addEventListener('ended',function(){if(sonando){sonando.setAttribute('aria-pressed','false');sonando=null}});
+  var sonando=null, reproductor=new Audio(), solicitud=0;
+  function terminar(){
+    solicitud++;
+    if(sonando)sonando.setAttribute('aria-pressed','false');
+    sonando=null;
+  }
+  reproductor.addEventListener('ended',terminar);
+  reproductor.addEventListener('error',terminar);
   document.addEventListener('click',function(e){
     var b=e.target.closest('.suena');
     if(!b)return;
     e.preventDefault();
-    if(sonando===b){reproductor.pause();b.setAttribute('aria-pressed','false');sonando=null;return}
+    if(sonando===b){reproductor.pause();terminar();return}
     if(sonando)sonando.setAttribute('aria-pressed','false');
+    var actual=++solicitud;
     reproductor.src=b.getAttribute('data-audio');
     reproductor.currentTime=0;
-    // Si el archivo no está, no se avisa con una alerta: el botón vuelve a su
-    // sitio y la lección se sigue leyendo igual.
-    reproductor.play().then(function(){b.setAttribute('aria-pressed','true');sonando=b})
-                      .catch(function(){b.setAttribute('aria-pressed','false');sonando=null});
+    sonando=b;
+    // Una promesa de la palabra anterior no debe encender dos botones.
+    reproductor.play().then(function(){
+      if(actual===solicitud)b.setAttribute('aria-pressed','true');
+    }).catch(function(){if(actual===solicitud)terminar()});
   });
 })();"""
-
 
 TEST_JS = r"""(function(){
   var D=window.CURSO_TEST; if(!D)return;
@@ -1993,7 +2045,19 @@ TARJETAS_JS = r"""(function(){
     document.getElementById('ficha-girar').addEventListener('click',girar);
     document.getElementById('ficha-sig').addEventListener('click',siguiente);
   }
-  function girar(){vuelta=!vuelta;pintar()}
+  function girar(){
+    vuelta=!vuelta;
+    var cara=document.getElementById('ficha-cara'), f=F[i];
+    cara.innerHTML=vuelta?'<span class="ficha-ru">'+esc(f.ru)+'</span>'
+                         :'<span class="ficha-es">'+esc(f.es)+'</span>';
+    if(cara.animate&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+      cara.getAnimations().forEach(function(animacion){animacion.cancel()});
+      cara.animate([
+        {transform:'perspective(700px) rotateY(-80deg)',opacity:0.35},
+        {transform:'perspective(700px) rotateY(0deg)',opacity:1}
+      ],{duration:260,easing:'cubic-bezier(.2,.7,.3,1)'});
+    }
+  }
   function siguiente(){i=(i+1)%F.length;vuelta=false;pintar()}
   pintar();
   caja.hidden=false;
@@ -2121,6 +2185,9 @@ QUIZ_JS = r"""(function(){
     if(n===q.correcta){aciertos++}else{fallos.push(q)}
     i++;
     if(i<P.length){pregunta()}else{resultado()}
+    document.dispatchEvent(new CustomEvent('curso:respuesta',{
+      detail:{bien:n===q.correcta,correcta:q.opciones[q.correcta]}
+    }));
   }
 
   function resultado(){
@@ -2198,6 +2265,9 @@ PRUEBA_JS = r"""(function(){
     if(n===q.correcta){aciertos++}else{fallos.push(q)}
     i++;
     if(i<preguntas.length){pregunta()}else{resultado()}
+    document.dispatchEvent(new CustomEvent('curso:respuesta',{
+      detail:{bien:n===q.correcta,correcta:q.opciones[q.correcta]}
+    }));
   }
 
   function resultado(){
@@ -2540,7 +2610,9 @@ def pagina(cfg, t, idiomas, idioma, titulo, cuerpo, *, descripcion="", pagina_id
                 ("o-kurse.html", t["menu"]["sobre"]),
                 ("kontakt.html", t["menu"]["contacto"]))
     menu = "".join(
-        f'<a href="{raiz}/{destino}"{" aria-current=\"page\"" if destino == pagina_id else ""}>{html.escape(rotulo)}</a>'
+        f'<a href="{raiz}/{destino}"'
+        + (' aria-current="page"' if destino == pagina_id else '')
+        + f'>{html.escape(rotulo)}</a>'
         for destino, rotulo in destinos
     )
     # La eñe, si está. Sin el archivo no se escribe nada y el título se queda
@@ -2626,6 +2698,9 @@ def pagina(cfg, t, idiomas, idioma, titulo, cuerpo, *, descripcion="", pagina_id
 <body>
 <header class="sitio"><div class="envoltorio">
 <a class="marca{marca_icono and " con-icono"}" href="{raiz}/index.html" aria-label="{html.escape(t['titulo_sitio'])}">{marca_icono}<span class="marca-texto">{html.escape(t['titulo_sitio'])}</span></a>
+<button type="button" class="menu-movil" id="menu-movil" aria-expanded="false" hidden>
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+<span>{html.escape(t['lectura']['menu'])}</span></button>
 <nav class="paginas">{menu}</nav>
 <div class="idiomas" title="{html.escape(t['idioma'])}">{"".join(conmutador)}</div>
 <button class="tema" id="tema" type="button" title="{html.escape(t['tema'])}" aria-label="{html.escape(t['tema'])}">{LUNA}{SOL}</button>
@@ -2643,7 +2718,7 @@ def pagina(cfg, t, idiomas, idioma, titulo, cuerpo, *, descripcion="", pagina_id
 {banda_cookies(cfg, t, raiz)}
 {TEMA_SCRIPT}
 {IDIOMA_SCRIPT if not traducida else ""}
-<script>window.CURSO_TEXTOS={json.dumps(t['progreso'], ensure_ascii=False)};window.CURSO_RAIZ="{raiz}";window.CURSO_PUBLICADAS={publicadas};window.CURSO_DIAS={mapa_dias};window.CURSO_NIVELES={niveles};window.CURSO_SITIO={json.dumps(t["titulo_sitio"], ensure_ascii=False)};window.CURSO_DOMINIO={json.dumps((cfg.get("dominio") or "").replace("https://", "").replace("http://", ""), ensure_ascii=False)};</script>
+<script>window.CURSO_LECTURA={json.dumps(t['lectura'], ensure_ascii=False)};window.CURSO_TEXTOS={json.dumps(t['progreso'], ensure_ascii=False)};window.CURSO_RAIZ="{raiz}";window.CURSO_PUBLICADAS={publicadas};window.CURSO_DIAS={mapa_dias};window.CURSO_NIVELES={niveles};window.CURSO_SITIO={json.dumps(t["titulo_sitio"], ensure_ascii=False)};window.CURSO_DOMINIO={json.dumps((cfg.get("dominio") or "").replace("https://", "").replace("http://", ""), ensure_ascii=False)};</script>
 <script src="{raiz}/progreso.js" defer></script>
 {f'<script>window.CURSO_CONTADOR={json.dumps({"endpoint": endpoint_del_contador(cfg), "locale": idioma}, ensure_ascii=False)};{CONTADOR_JS}</script>' if hay_contador(cfg) else ""}
 {f'<script>{AUDIO_JS}</script>' if con_audio else ""}
@@ -2660,7 +2735,7 @@ def pagina(cfg, t, idiomas, idioma, titulo, cuerpo, *, descripcion="", pagina_id
 
 
 def md(texto: str) -> str:
-    return markdown.markdown(texto, extensions=EXTENSIONES + [Tachado()])
+    return markdown.markdown(texto, extensions=EXTENSIONES + [Tachado(), EnfasisAnidado()])
 
 
 def escritas(cal: dict) -> list[plan.Dia]:
@@ -2787,17 +2862,17 @@ GUIA_JS = r"""(function(){
   caja.appendChild(barra);caja.appendChild(ahora);caja.appendChild(ir);
   caja.hidden=false;
 
-  var actual=-1, hasta=0;
+  var actual=-1, destinoScroll=null;
   function irA(i){
+    pintar(i);
     var tope=caja.getBoundingClientRect().height+altoCabecera()+10;
     var y=pasos[i].el.getBoundingClientRect().top+window.pageYOffset-tope;
-    // Se pinta el paso YA y se bloquea al vigilante un momento. Sin esto, el
-    // desplazamiento suave todavia no ha terminado cuando `mirar()` vuelve a
-    // calcular, el titulo aun cae un pixel por debajo del corte y el paso se
-    // queda en el anterior: el siguiente clic repetia el mismo apartado. Se
-    // vio recorriendo la leccion en el navegador, no leyendo el codigo.
-    pintar(i); hasta=Date.now()+700;
-    window.scrollTo({top:Math.max(y,0),behavior:'smooth'});
+    // Mantener el paso elegido hasta llegar al destino. Un plazo fijo se
+    // quedaba corto al recorrer los bloques de ejercicios más largos.
+    var maximo=Math.max(0,document.documentElement.scrollHeight-window.innerHeight);
+    destinoScroll=Math.min(Math.max(y,0),maximo);
+    var reducir=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.scrollTo({top:destinoScroll,behavior:reducir?'auto':'smooth'});
   }
   function pintar(i){
     if(i===actual)return;
@@ -2814,7 +2889,10 @@ GUIA_JS = r"""(function(){
       .replace('{n}',i+1).replace('{total}',pasos.length));
   }
   function mirar(){
-    if(Date.now()<hasta)return;
+    if(destinoScroll!==null){
+      if(Math.abs(window.pageYOffset-destinoScroll)>2)return;
+      destinoScroll=null;
+    }
     var corte=altoCabecera()+caja.getBoundingClientRect().height+16;
     var i=0;
     for(var k=0;k<pasos.length;k++){
@@ -2822,6 +2900,15 @@ GUIA_JS = r"""(function(){
     }
     pintar(i);
   }
+  // El desplazamiento manual vuelve a activar la detección del apartado.
+  ['wheel','touchstart','pointerdown','keydown'].forEach(function(tipo){
+    window.addEventListener(tipo,function(evento){
+      var activar=tipo==='pointerdown'||tipo==='touchstart'
+        ||(tipo==='keydown'&&(evento.key==='Enter'||evento.key===' '));
+      if(activar&&caja.contains(evento.target))return;
+      destinoScroll=null;
+    },{passive:true});
+  });
   var esperando=false;
   window.addEventListener('scroll',function(){
     if(esperando)return;esperando=true;
@@ -3182,8 +3269,11 @@ def niveles_del_curso(cal: dict) -> list[dict]:
 
 
 def escribir_progreso_js(destino: pathlib.Path) -> None:
+    efectos = (RAIZ / "web" / "efectos.js").read_text(encoding="utf-8")
+    controles_lectura = (RAIZ / "web" / "lectura.js").read_text(encoding="utf-8")
     destino.joinpath("progreso.js").write_text(
-        PROGRESO_JS + "\n" + GUIA_JS + "\n" + EFECTOS_JS, encoding="utf-8")
+        PROGRESO_JS + "\n" + GUIA_JS + "\n" + EFECTOS_JS + "\n" + efectos
+        + "\n" + controles_lectura, encoding="utf-8")
 
 
 # Las doce palabras que se enseñan en la portada, elegidas A MANO y en este
@@ -3440,6 +3530,33 @@ def _probador(t, preguntas: dict, raiz: str, enlace: str) -> str:
 
 
 # ----------------------------------------------------------------------- páginas
+
+def _palabra_de_muestra(t, dibujos, lexico, audio, raiz):
+    """Una palabra auténtica, traducida y locutada, sin assets nuevos."""
+    v = t["portada"]["visual"]
+    for palabra in ("la casa", "la manzana", "el perro"):
+        imagen = dibujos.get(generar_imagenes.limpiar(palabra))
+        traduccion = lexico.get(palabra)
+        mp3 = audio.get(palabra)
+        if not (imagen and traduccion and mp3):
+            continue
+        return (f'<aside class="demo-palabra" aria-label="{html.escape(v["demo"])}">'
+                f'<p class="demo-etiqueta">{html.escape(v["demo"])}</p>'
+                f'<div class="demo-centro"><img src="{raiz}/img/{html.escape(imagen)}" '
+                f'alt="" width="112" height="112" decoding="async">'
+                f'<div><b class="palabra" lang="es">{html.escape(palabra)}</b>'
+                f'<span class="traduccion" lang="ru">{html.escape(traduccion)}</span>'
+                f'<button type="button" class="suena demo-audio" aria-pressed="false" '
+                f'data-audio="{raiz}/audio/{html.escape(mp3)}" '
+                f'aria-label="{html.escape(v["oir"])}: {html.escape(palabra)}">'
+                f'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" '
+                f'aria-hidden="true"><path d="M11 4 5 9H2v6h3l6 5V4Z"/>'
+                f'<path d="M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></svg>'
+                f'{html.escape(v["oir"])}</button></div></div>'
+                f'<p class="demo-pie">{html.escape(v["nota"])}</p></aside>')
+    return ""
+
+
 def construir_portada(cfg, t, idiomas, idioma, destino, cal, raiz,
                       dibujos=None, lexico=None, audio=None, preguntas=None) -> None:
     hechas = escritas(cal)
@@ -3471,21 +3588,26 @@ def construir_portada(cfg, t, idiomas, idioma, destino, cal, raiz,
     filas = "".join(f"<tr><td>{html.escape(a)}</td><td>{html.escape(b)}</td></tr>" for a, b in p["dia_filas"])
     tarjetas = "".join(f'<div class="tarjeta"><h3>{html.escape(a)}</h3><p>{b}</p></div>' for a, b in p["ano_tarjetas"])
 
+    visual = p["visual"]
+    muestra = _palabra_de_muestra(t, dibujos or {}, lexico or {}, audio or {}, raiz)
     cuerpo = f"""
+<div class="portada">
 <div class="heroe">
 {_arte_del_heroe(dibujos or {}, raiz)}
 <div class="heroe-texto">
+<p class="antetitulo">{html.escape(visual["eyebrow"])}</p>
 <h1>{html.escape(p['titulo'])}<span class="segunda">{html.escape(p['titulo2'])}</span></h1>
 <p class="lema">{html.escape(p['lema'])}</p>
-<p>{html.escape(p['entrada'])}</p>
-<p class="marco">{html.escape(p['marco'])}</p>
+<p class="entrada">{html.escape(p['entrada'])}</p>
+<ul class="sellos" aria-label="{html.escape(visual['eyebrow'])}">
+<li>{html.escape(visual['gratis'])}</li><li>{html.escape(visual['tiempo'])}</li><li>{html.escape(visual['nivel'])}</li></ul>
 <div class="botones">
 <a class="boton" id="continuar" href="{enlace}" hidden></a>
 <a class="boton" id="empezar" href="{enlace}">{html.escape(p['boton'])}</a>
 <a class="boton secundario" href="{raiz}/kurs.html">{html.escape(p['boton2'])}</a>
 </div>
-<p class="puerta">{html.escape(p['ya_sabe'])} <a href="{raiz}/test.html">{html.escape(p.get('ya_sabe_enlace') or t['test']['titulo'])}\u00a0→</a></p>
-{_canal(t, cfg)}
+<div class="inicio-paneles">
+{muestra}
 <div class="progreso">
 <div class="cifras"><span class="n">{len(hechas)}</span><span>/ {total} {html.escape(p['progreso'])}</span></div>
 <div class="barra"><i style="width:{max(pct, 1)}%"></i></div>
@@ -3499,20 +3621,28 @@ def construir_portada(cfg, t, idiomas, idioma, destino, cal, raiz,
 </div>
 </div>
 </div>
+<div class="otras-entradas"><p class="puerta">{html.escape(p['ya_sabe'])} <a href="{raiz}/test.html">{html.escape(p.get('ya_sabe_enlace') or t['test']['titulo'])}\u00a0→</a></p>
+{_canal(t, cfg)}
+</div>
+<p class="marco">{html.escape(p['marco'])}</p>
+</div>
 </div>
 {_muestra_de_dibujos(t, dibujos or {}, lexico or {}, raiz, audio or {})}
 {anuncio(cfg, "cabecera")}
 
+<section class="portada-seccion diferencia">
 <h2>{html.escape(p['dif_titulo'])}</h2>
 <p>{p['dif_texto']}</p>
 <section class="contraste">
-<p><strong>{html.escape(p['dif_error'])}</strong> <span class="mal">✗ <em>Tengo hermano.</em></span><br>
-<strong>{html.escape(p['dif_bien'])}</strong> <span class="bien">✅ <em>Tengo <strong>un</strong> hermano.</em></span></p>
+<p><strong>{html.escape(p['dif_error'])}</strong> <span class="mal">✗ <em>Me gusta café.</em></span><br>
+<strong>{html.escape(p['dif_bien'])}</strong> <span class="bien">✅ <em>Me gusta <strong>el</strong> café.</em></span></p>
 <p>{html.escape(p['dif_nota'])}</p>
 </section>
 <p>{p['dif_ayuda']}</p>
 {_probador(t, preguntas or {}, raiz, enlace)}
 
+</section>
+<section class="portada-seccion metodo">
 <h2>{html.escape(p['dia_titulo'])}</h2>
 <div class="tabla-env"><table>
 <tr><th>{html.escape(p['dia_min'])}</th><th>{html.escape(p['dia_que'])}</th></tr>
@@ -3520,23 +3650,30 @@ def construir_portada(cfg, t, idiomas, idioma, destino, cal, raiz,
 </table></div>
 <p>{html.escape(p['dia_nota'])}</p>
 
+</section>
 {anuncio(cfg, "dentro")}
 
+<section class="portada-seccion objetivos">
 <h2>{html.escape(p['ano_titulo'])}</h2>
 <div class="rejilla">{tarjetas}</div>
 
+</section>
+{_perfil_del_profesor(cfg, t, raiz)}
+<section class="portada-seccion cierre">
 <h2>{html.escape(p['final_titulo'])}</h2>
 <p>{html.escape(p['final_texto'])}</p>
 <div class="botones"><a class="boton" href="{enlace}">{html.escape(p['final_boton'])}</a></div>
+</section>
 {_compartir(t, cfg, canonica_de(cfg, idiomas, idioma, "index.html"), t['compartir']['titulo_curso'])}
 {anuncio(cfg, "pie")}
+</div>
 """
     destino.joinpath("index.html").write_text(
         pagina(cfg, t, idiomas, idioma, f"{p['titulo']} {p['titulo2']} — {p['lema']}", cuerpo,
                descripcion=p["entrada"], pagina_id="index.html", raiz=raiz, jsonld=jsonld,
                publicadas=len(hechas), mapa_dias=mapa_de_dias(cal),
                niveles=json.dumps(niveles_del_curso(cal), ensure_ascii=False),
-               con_audio='class="suena ficha"' in cuerpo),
+               con_audio='data-audio="' in cuerpo),
         encoding="utf-8")
 
 
@@ -4068,6 +4205,30 @@ def _firma(autor: dict) -> str:
     return f"<strong>{nombre}</strong>. {descripcion}".strip()
 
 
+def _perfil_del_profesor(cfg, t, raiz):
+    especialista = cfg.get("especialista") or {}
+    if especialista.get("nombre") and especialista.get("imagen"):
+        texto = t["lectura"]
+        nombre = html.escape(especialista["nombre"])
+        imagen = html.escape(especialista["imagen"])
+        return (f'<section class="profesor-perfil especialista-virtual">'
+                f'<img class="especialista-retrato" src="{raiz}/img/{imagen}" '
+                f'alt="{html.escape(texto["especialista_retrato"])}: {nombre}" '
+                f'width="160" height="160" loading="lazy" decoding="async">'
+                f'<div><p class="especialista-papel">{html.escape(texto["especialista_titulo"])}</p>'
+                f'<h2>{nombre}</h2><p>{html.escape(texto["especialista_descripcion"])}</p>'
+                f'<p class="especialista-aviso">{html.escape(texto["especialista_aviso"])}</p>'
+                f'</div></section>')
+    autor = cfg.get("autor", {})
+    if not (autor.get("descripcion") or autor.get("nombre")):
+        return ""
+    return (f'<section class="profesor-perfil">'
+            f'<div class="profesor-marca" aria-hidden="true">ñ</div><div>'
+            f'<h2>{html.escape(t["sobre"]["quien"])}</h2><p>{_firma(autor)}</p>'
+            f'<a href="{raiz}/kontakt.html">{html.escape(t["menu"]["contacto"])}</a>'
+            f'</div></section>')
+
+
 def construir_indice_curso(cfg, t, idiomas, idioma, destino, cal, raiz,
                            sitio=None, dibujos_unidad=None) -> None:
     """`destino` es la carpeta del idioma y `sitio` la raíz del sitio.
@@ -4277,8 +4438,8 @@ def construir_estaticas(cfg, t, idiomas, idioma, destino, cal, raiz) -> None:
     cuerpo = f"""
 <h1>{html.escape(s['titulo'])}</h1>
 {anuncio(cfg, "cabecera")}
-<h2>{html.escape(s['quien'])}</h2>
-<p>{_firma(autor)}</p>
+{_perfil_del_profesor(cfg, t, raiz)}
+{f'<h2>{html.escape(s["quien"])}</h2><p>{_firma(autor)}</p>' if cfg.get('especialista') else ''}
 <h2>{html.escape(s['porque'])}</h2>
 <p>{s['porque_texto']}</p>
 <p>{html.escape(s['porque_texto2'])}</p>
@@ -4546,10 +4707,26 @@ def _envolver_prueba(html_: str, t: dict, es_minitest: bool = False) -> str:
     return "".join(trozos)
 
 
+
+def _jerarquia_de_leccion(cuerpo):
+    titulos = list(re.finditer(r"<h1[^>]*>(.*?)</h1>", cuerpo, re.S))
+    if len(titulos) == 2 and titulos[0][1].startswith("Semana "):
+        primero, segundo = titulos
+        cuerpo = (cuerpo[:primero.start()] + cuerpo[primero.end():segundo.end()]
+                  + f'<p class="leccion-origen" lang="es">{primero[1]}</p>'
+                  + cuerpo[segundo.end():])
+    def paso(m):
+        return f'<h2{m[1]} data-paso="{m[2]}">{m[2]}.'
+    cuerpo = re.sub(r"<h2([^>]*)>([1-9])\.", paso, cuerpo)
+    return lectura.presentar(cuerpo)
+
+
 def construir_leccion(d, cfg, t, idiomas, destino, cal, todos, audio=None,
                       dibujos=None, vocabulario=None) -> None:
     """Las lecciones solo existen en ruso: son el curso."""
     datos, cuerpo = validar.frontmatter(d.ruta.read_text(encoding="utf-8"))
+    # Marcador editorial: la locución real se inserta con los botones ▶.
+    cuerpo = re.sub(r"`?\[AUDIO\]`?", "", cuerpo)
     i = todos.index(d)
     anterior = next((x for x in reversed(todos[:i]) if x.ruta.exists()), None)
     siguiente = next((x for x in todos[i + 1:] if x.ruta.exists()), None)
@@ -4648,7 +4825,18 @@ def construir_leccion(d, cfg, t, idiomas, destino, cal, todos, audio=None,
                     if fichas else None)
     html_cuerpo = _donde_van_las_tarjetas(html_cuerpo,
                                           _bloque_de_tarjetas(t, fichas))
-    cuerpo_final = (f'<article data-leccion="{d.numero}">' + cab + guia + aviso
+    html_cuerpo = _jerarquia_de_leccion(html_cuerpo)
+    unidad_actual = next((u for u in cal["unidades"] if u["numero"] == d.unidad), None)
+    unidad_json = ""
+    if unidad_actual:
+        datos_unidad = {
+            "numero": d.unidad,
+            "nombre": unidad_actual["titulo_ru"],
+            "dias": [dia.numero for dia in todos if dia.unidad == d.unidad],
+        }
+        datos_json = json.dumps(datos_unidad, ensure_ascii=False).replace("<", "\\u003c")
+        unidad_json = f'<script type="application/json" id="unidad-actual">{datos_json}</script>'
+    cuerpo_final = (f'<article data-leccion="{d.numero}">' + unidad_json + cab + guia + aviso
                     + html_cuerpo + anuncio(cfg, "pie")
                     + _bloque_de_grabar(t, hay_audio, frase)
                     + _bloque_del_quiz(t, preguntas_quiz) + '<div id="marcar-caja"></div>'
@@ -4889,6 +5077,12 @@ def construir(destino: pathlib.Path = DOCS, cfg: dict | None = None, textos: dic
     # si está: copiarlos después dejaría el bloque fuera en la primera corrida.
     construir_vocabulario(destino)
     construir_iconos(destino)
+    retrato = (cfg.get("especialista") or {}).get("imagen")
+    if retrato and destino.resolve() != DOCS.resolve():
+        origen_retrato = DOCS / "img" / retrato
+        if origen_retrato.is_file():
+            (destino / "img").mkdir(parents=True, exist_ok=True)
+            shutil.copy2(origen_retrato, destino / "img" / retrato)
 
     # Antes del bucle y no dentro: la portada de los tres idiomas enseña los
     # mismos doce dibujos, así que leer el índice y recorrer las lecciones una

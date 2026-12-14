@@ -29,15 +29,36 @@ canal:
   urok: "Урок"
   abrir: "открыть урок"
   etiquetas: ["#испанский", "#словодня", "#испанскийснуля"]
+  practica:
+    el café:
+      traduccion: "Один кофе, пожалуйста."
+      pregunta: "Попробуйте заказать два кофе по-испански. Как вы это скажете?"
 
 ru:
+  lectura:
+    especialista_titulo: "Специалист по испанскому языку"
+    especialista_descripcion: "Матео Солер — специалист по испанскому языку для русскоговорящих."
+    especialista_aviso: ""
+    especialista_retrato: "Портрет специалиста по испанскому языку"
+    menu: "Меню"
+    menu_cerrar: "Закрыть меню"
+    traduccion_ocultar: "Скрыть перевод"
+    traduccion_mostrar: "Показать перевод"
   menu: {inicio: "Главная", curso: "Все уроки", sobre: "О курсе", contacto: "Контакты"}
   titulo_sitio: "Испанский с нуля для русскоговорящих"
   portada:
+    visual:
+      eyebrow: "Испанский для русскоговорящих"
+      gratis: "Бесплатно"
+      tiempo: "30 минут в день"
+      nivel: "С нуля до A2"
+      demo: "Попробуйте испанский"
+      oir: "Послушать"
+      nota: "Настоящее слово из курса. Нажмите и послушайте."
     titulo: "Испанский с нуля"
     titulo2: "для русскоговорящих"
     lema: "30 минут в день — за год от нуля до A2"
-    entrada: "Бесплатный курс из 365 уроков по 30 минут: от алфавита до уровня A2 и экзамена DELE. Без регистрации, без оплаты, прямо в браузере."
+    entrada: "365 уроков с озвучкой и упражнениями. Объяснения на русском, без регистрации."
     marco: "Программа построена по уровням A1–A2 и готовит к DELE A2 — официальному экзамену Института Сервантеса."
     boton: "Начать с первого урока"
     boton2: "Посмотреть программу"
@@ -50,8 +71,8 @@ ru:
     dif_texto: "Обычный учебник объясняет испанское правило. Этот объясняет ещё и то, <strong>где вас подводит родной язык</strong>. В каждом уроке есть раздел «Контраст с русским», который называет ошибку до того, как вы её сделаете:"
     dif_error: "Вы захотите сказать:"
     dif_bien: "Правильно:"
-    dif_nota: "В русском артикля нет совсем, поэтому вы не «забываете» его — вы не слышите, что чего-то не хватает. Первые три месяца курса артикль разбирается в каждом ключе к каждому упражнению."
-    dif_ayuda: "И наоборот: там, где русский <em>помогает</em>, курс говорит об этом прямо. <em>Me gusta el café</em> — это буквально «мне нравится кофе», та же конструкция. Возвратные глаголы — это <em>-ся</em>. Прошедшее время строится на том же виде, который у вас уже есть."
+    dif_nota: "В русском артикля нет совсем, поэтому вы не «забываете» его — вы не слышите, что чего-то не хватает. Здесь речь о кофе вообще, поэтому нужен определённый артикль: el café."
+    dif_ayuda: "И наоборот: там, где русский <em>помогает</em>, курс говорит об этом прямо. <em>Me gusta el café</em> — это буквально «мне нравится кофе», та же конструкция. Некоторые глаголы с <em>se</em> похожи на русские глаголы с <em>-ся</em>, но не все. Русский вид помогает понять некоторые различия испанских прошедших времён, однако прямого соответствия нет."
     dia_titulo: "Как устроен день"
     dia_min: "Минуты"
     dia_que: "Что происходит"
@@ -70,7 +91,7 @@ ru:
       - ["Через полгода · A1", "Путешествуете, идёте к врачу, даёте советы. Сдали бы экзамен уровня A1."]
       - ["Через год · A2", "Говорите о прошлом и будущем, спорите, пишете письма. Готовы к <strong>DELE A2</strong>."]
     final_titulo: "Сколько готово сейчас"
-    final_texto: "Программа всех 365 дней составлена целиком. Уроки выходят по мере готовности."
+    final_texto: "Все 365 уроков уже доступны бесплатно. Начните с первого или пройдите тест на уровень."
     final_boton: "Начать сейчас"
     probador_titulo: "Попробуйте прямо здесь"
     probador_entrada: "Три фразы. Выберите испанский вариант — и посмотрите, где русский вас подводит."
@@ -261,6 +282,12 @@ ru:
     resultado: "Верно: %a% из %b%"
     otra: "Ещё раз"
   progreso:
+    unidad_logro: "Тема пройдена!"
+    respuesta_bien: "Верно"
+    respuesta_correcta: "Правильный ответ"
+    unidad_actual: "Вы здесь"
+    unidad_completa: "Пройдено"
+    unidad_siguiente: "Следующая"
     continuar: "Продолжить: урок"
     guia_paso: "Шаг {n} из {total}"
     guia_siguiente: "Дальше"
@@ -345,13 +372,30 @@ ru:
     diploma_aviso: "Личный сертификат о самостоятельном прохождении курса. Это не официальный документ об уровне языка."
 
 es:
+  lectura:
+    especialista_titulo: "Especialista en el idioma español"
+    especialista_descripcion: "Mateo Soler es especialista en el idioma español para hablantes de ruso."
+    especialista_aviso: ""
+    especialista_retrato: "Retrato del especialista en español"
+    menu: "Menú"
+    menu_cerrar: "Cerrar menú"
+    traduccion_ocultar: "Ocultar traducción"
+    traduccion_mostrar: "Mostrar traducción"
   menu: {inicio: "Inicio", curso: "Las lecciones", sobre: "El curso", contacto: "Contacto"}
   titulo_sitio: "Español desde el ruso"
   portada:
+    visual:
+      eyebrow: "Español para rusohablantes"
+      gratis: "Gratis"
+      tiempo: "30 minutos al día"
+      nivel: "De cero a A2"
+      demo: "Pruebe el español"
+      oir: "Escuchar"
+      nota: "Una palabra real del curso. Pulse para escucharla."
     titulo: "Español desde cero"
     titulo2: "para rusohablantes"
     lema: "30 minutos al día: en un año, de cero a A2"
-    entrada: "Curso gratuito de 365 lecciones de 30 minutos, del alfabeto al nivel A2 y al examen DELE. Sin registro, sin pago, en el navegador. Las lecciones están escritas en ruso, que es la lengua del alumno."
+    entrada: "365 lecciones con audio y ejercicios. Explicaciones en ruso, sin registro."
     marco: "El programa sigue los niveles A1–A2 y prepara para el DELE A2, el examen oficial del Instituto Cervantes."
     boton: "Ver la primera lección"
     boton2: "Ver el programa"
@@ -364,8 +408,8 @@ es:
     dif_texto: "Un manual corriente explica la regla española. Este explica además <strong>dónde le traiciona su propia lengua</strong> al alumno. Cada lección lleva un apartado, «Contraste con el ruso», que nombra el error antes de que ocurra:"
     dif_error: "Vas a querer decir:"
     dif_bien: "Correcto:"
-    dif_nota: "El ruso no tiene artículo. Por eso el alumno no lo «olvida»: no percibe que falte algo. Los tres primeros meses del curso el artículo vuelve en la clave de cada ejercicio."
-    dif_ayuda: "Y al revés: donde el ruso <em>ayuda</em>, el curso lo dice con todas las letras. <em>Me gusta el café</em> es literalmente «мне нравится кофе», la misma estructura. Los reflexivos son el <em>-ся</em> ruso. Los pasados se enseñan sobre el aspecto que el alumno ya tiene."
+    dif_nota: "El ruso no tiene artículo. Por eso el alumno no lo «olvida»: no percibe que falte algo. Aquí hablamos del café en general, por eso usamos el artículo definido: el café."
+    dif_ayuda: "Y al revés: donde el ruso <em>ayuda</em>, el curso lo dice con todas las letras. <em>Me gusta el café</em> es literalmente «мне нравится кофе», la misma estructura. Algunos verbos con <em>se</em> se parecen a los verbos rusos con <em>-ся</em>, pero no todos. El aspecto ruso ayuda a entender algunas diferencias entre los pasados españoles, aunque no hay una equivalencia directa."
     dia_titulo: "Cómo es una sesión"
     dia_min: "Minutos"
     dia_que: "Qué pasa"
@@ -384,7 +428,7 @@ es:
       - ["A los 6 meses · A1", "Viaja, va al médico, da consejos. Aprobaría un examen de nivel A1."]
       - ["Al año · A2", "Habla del pasado y del futuro, opina, escribe correos. Listo para el <strong>DELE A2</strong>."]
     final_titulo: "Cuánto hay publicado"
-    final_texto: "El programa de los 365 días está completo. Las lecciones se publican a medida que se escriben y se revisan."
+    final_texto: "Las 365 lecciones ya están disponibles gratis. Empiece por la primera o haga el test de nivel."
     final_boton: "Empezar"
     probador_titulo: "Pruébalo aquí mismo"
     probador_entrada: "Tres frases. Elija la versión española y mire dónde le traiciona el ruso."
@@ -575,6 +619,12 @@ es:
     resultado: "Aciertos: %a% de %b%"
     otra: "Otra vez"
   progreso:
+    unidad_logro: "¡Unidad completada!"
+    respuesta_bien: "Correcto"
+    respuesta_correcta: "Respuesta correcta"
+    unidad_actual: "Está aquí"
+    unidad_completa: "Completada"
+    unidad_siguiente: "Siguiente"
     continuar: "Continuar: lección"
     guia_paso: "Paso {n} de {total}"
     guia_siguiente: "Siguiente"
@@ -647,13 +697,30 @@ es:
     diploma_aviso: "Certificado personal de estudio autodidacta. No es un documento oficial de nivel de idioma."
 
 en:
+  lectura:
+    especialista_titulo: "Spanish language specialist"
+    especialista_descripcion: "Mateo Soler is a Spanish language specialist for Russian speakers."
+    especialista_aviso: ""
+    especialista_retrato: "Portrait of the Spanish language specialist"
+    menu: "Menu"
+    menu_cerrar: "Close menu"
+    traduccion_ocultar: "Hide translation"
+    traduccion_mostrar: "Show translation"
   menu: {inicio: "Home", curso: "Lessons", sobre: "About", contacto: "Contact"}
   titulo_sitio: "Spanish from Russian"
   portada:
+    visual:
+      eyebrow: "Spanish for Russian speakers"
+      gratis: "Free"
+      tiempo: "30 minutes a day"
+      nivel: "From zero to A2"
+      demo: "Try some Spanish"
+      oir: "Listen"
+      nota: "A real word from the course. Tap to hear it."
     titulo: "Spanish from scratch"
     titulo2: "for Russian speakers"
     lema: "30 minutes a day: zero to A2 in a year"
-    entrada: "A free course of 365 thirty-minute lessons, from the alphabet to level A2 and the DELE exam. No sign-up, no payment, in the browser. The lessons are written in Russian, the learner's language."
+    entrada: "365 lessons with audio and exercises. Explanations in Russian, no sign-up."
     marco: "The programme follows CEFR levels A1–A2 and prepares for the DELE A2, the official exam of the Instituto Cervantes."
     boton: "See the first lesson"
     boton2: "See the syllabus"
@@ -666,8 +733,8 @@ en:
     dif_texto: "An ordinary textbook explains the Spanish rule. This one also explains <strong>where the learner's own language betrays them</strong>. Every lesson has a section, «Contrast with Russian», that names the mistake before it happens:"
     dif_error: "You will want to say:"
     dif_bien: "Correct:"
-    dif_nota: "Russian has no article at all. So the learner does not «forget» it: they cannot hear that anything is missing. For the first three months the article comes back in the answer key of every exercise."
-    dif_ayuda: "And the other way round: where Russian <em>helps</em>, the course says so plainly. <em>Me gusta el café</em> is literally «мне нравится кофе», the same structure. Reflexives are the Russian <em>-ся</em>. The past tenses are taught on the aspect the learner already has."
+    dif_nota: "Russian has no article at all. So the learner does not «forget» it: they cannot hear that anything is missing. Here we mean coffee in general, so Spanish uses the definite article: el café."
+    dif_ayuda: "And the other way round: where Russian <em>helps</em>, the course says so plainly. <em>Me gusta el café</em> is literally «мне нравится кофе», the same structure. Some verbs with <em>se</em> resemble Russian verbs with <em>-ся</em>, but not all. Russian aspect helps explain some differences between Spanish past tenses, although there is no direct equivalence."
     dia_titulo: "What a session looks like"
     dia_min: "Minutes"
     dia_que: "What happens"
@@ -686,7 +753,7 @@ en:
       - ["After 6 months · A1", "Travels, goes to the doctor, gives advice. Would pass an A1 exam."]
       - ["After a year · A2", "Talks about past and future, gives opinions, writes emails. Ready for the <strong>DELE A2</strong>."]
     final_titulo: "How much is published"
-    final_texto: "The syllabus for all 365 days is complete. Lessons go up as they are written and reviewed."
+    final_texto: "All 365 lessons are available for free. Start with the first or take the placement test."
     final_boton: "Start"
     probador_titulo: "Try it right here"
     probador_entrada: "Three sentences. Pick the Spanish version and see where Russian trips you up."
@@ -877,6 +944,12 @@ en:
     resultado: "Correct: %a% of %b%"
     otra: "Try again"
   progreso:
+    unidad_logro: "Unit completed!"
+    respuesta_bien: "Correct"
+    respuesta_correcta: "Correct answer"
+    unidad_actual: "You are here"
+    unidad_completa: "Completed"
+    unidad_siguiente: "Up next"
     continuar: "Continue: lesson"
     guia_paso: "Step {n} of {total}"
     guia_siguiente: "Next"
