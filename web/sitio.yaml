@@ -67,25 +67,39 @@ adsense:
 # Aquí NO hay un identificador de cuenta: cada bloque trae el suyo entero
 # (`R-A-20290424-1`), y el cargador se pone solo en cuanto haya uno.
 #
-# El bloque creado el 2026-10-27 para espanoldesderuso.com (ID de sitio
-# 20290424), tipo Banner, tamaño adaptativo:  R-A-20290424-1
+# Los bloques creados para espanoldesderuso.com (ID de sitio 20290424), los
+# dos tipo Banner y de tamaño adaptativo:
+#
+#   R-A-20290424-1  «Banner»  2026-10-27  -> cabecera
+#   R-A-20290424-2  «Pie»     2026-12-14  -> pie
 #
 # ENCENDIDO el 2026-12-09, a pedido del profesor: en РСЯ los cuatro primeros
 # pasos estaban hechos (sitio, moderación, bloque, datos bancarios) y faltaba
-# solo pegar el código. El contrato con Yandex sigue en trámite; las
-# impresiones empiezan hasta dos horas después de que el código esté en línea.
+# solo pegar el código. Las impresiones empiezan hasta dos horas después de
+# que el código esté en línea, y de hecho el primer bloque salió el mismo día.
 #
-# UN SOLO BLOQUE Y UNA SOLA RANURA: hay un único identificador creado y el
-# mismo bloque repetido en la misma página no es una colocación válida. Va en
-# la cabecera, que es la de más visibilidad y la que ya está colocada donde las
-# políticas lo permiten (en el primer <h2>, después de los objetivos del día,
-# nunca antes del título). El día que se creen más bloques, cada uno a su
-# ranura.
+# UN BLOQUE POR RANURA, y es el límite que manda: el mismo identificador
+# repetido en una página no es una colocación válida para Yandex, así que cada
+# ranura necesita su propio bloque creado en partner.yandex.com.
+#
+# `dentro` SE DEJA VACÍA A PROPÓSITO (decisión del profesor, 2026-12-14). Esa
+# ranura cae justo antes de «4. Практика / Задание», o sea que parte la
+# lección entre la teoría y los ejercicios: es el minuto en que el alumno está
+# trabajando, y la promesa del curso son 30 minutos seguidos. Los dos bloques
+# que sí están —en el primer <h2>, después de los objetivos, y al final del
+# texto— no interrumpen nada.
+#
+# Y NADA DE «AUTOMATIC AD PLACEMENT», que es lo que el panel de Yandex ofrece
+# por todas partes y hasta recomienda (Overlay, Fullscreen, Floor Ad, Top Ad).
+# Esos formatos se superponen al contenido o tapan la pantalla entera: es el
+# mismo «diseño engañoso» que ya hizo mover la cabecera para que no fuera
+# antes del título. Los bloques se crean a mano, tipo Banner, y el sitio
+# decide dónde van.
 yandex:
   bloques:
     cabecera: "R-A-20290424-1"   # el bloque de arriba, debajo del título
-    dentro: ""         # entre la teoría y los ejercicios
-    pie: ""            # al final del texto
+    dentro: ""         # entre la teoría y los ejercicios — vacía a propósito
+    pie: "R-A-20290424-2"        # al final del texto
 
 # Google Analytics. Vacío = sin analítica y sin cookies.
 analitica:
