@@ -70,13 +70,20 @@ adsense:
 # El bloque creado el 2026-10-27 para espanoldesderuso.com (ID de sitio
 # 20290424), tipo Banner, tamaño adaptativo:  R-A-20290424-1
 #
-# SIGUE APAGADO A PROPÓSITO: el sitio está en revisión de AdSense y su revisor
-# abre la web en vivo. Encontrarse otra red a media revisión es pedir un
-# rechazo. En cuanto llegue el veredicto, se pega el identificador en la ranura
-# que se quiera y se reconstruye.
+# ENCENDIDO el 2026-12-09, a pedido del profesor: en РСЯ los cuatro primeros
+# pasos estaban hechos (sitio, moderación, bloque, datos bancarios) y faltaba
+# solo pegar el código. El contrato con Yandex sigue en trámite; las
+# impresiones empiezan hasta dos horas después de que el código esté en línea.
+#
+# UN SOLO BLOQUE Y UNA SOLA RANURA: hay un único identificador creado y el
+# mismo bloque repetido en la misma página no es una colocación válida. Va en
+# la cabecera, que es la de más visibilidad y la que ya está colocada donde las
+# políticas lo permiten (en el primer <h2>, después de los objetivos del día,
+# nunca antes del título). El día que se creen más bloques, cada uno a su
+# ranura.
 yandex:
   bloques:
-    cabecera: ""       # el bloque de arriba, debajo del título
+    cabecera: "R-A-20290424-1"   # el bloque de arriba, debajo del título
     dentro: ""         # entre la teoría y los ejercicios
     pie: ""            # al final del texto
 
