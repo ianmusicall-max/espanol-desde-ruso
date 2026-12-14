@@ -116,7 +116,7 @@ yandex:
 #   google: Search Console, si algún día se verifica por meta en vez de por
 #           el registro DNS que ya se usó.
 verificacion:
-  yandex: ""           # la cadena de content="..."
+  yandex: "504bd11486ca5ada"   # Yandex Webmaster, 2026-12-14
   google: ""           # idem
 
 # Google Analytics. Vacío = sin analítica y sin cookies.
