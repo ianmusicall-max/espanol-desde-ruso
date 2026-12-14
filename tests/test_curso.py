@@ -3814,6 +3814,59 @@ class TestLaClaveDeLosEjercicios(unittest.TestCase):
         self.assertIn(f'data-ocultar="{html.escape(L["clave_ocultar"])}"', p)
 
 
+class TestElAdsTxt(unittest.TestCase):
+    """Las líneas con las que cada red cobra el inventario del sitio.
+
+    Lo que se vigila es que un renglón mal escrito no se publique: acá un
+    error no rompe la página —hace algo peor, deja el archivo inválido y
+    entonces NO PAGA NINGUNA red, en silencio—."""
+
+    def _cfg(self, **cambios):
+        cfg = copy.deepcopy(construir_sitio.cargar_config())
+        cfg.update(cambios)
+        return cfg
+
+    def test_sin_nada_no_se_escribe_el_archivo(self):
+        """Un ads.txt vacío es peor que ninguno."""
+        destino = pathlib.Path(tempfile.mkdtemp())
+        construir_sitio.construir_ads_txt(
+            self._cfg(adsense={"cliente": "", "bloques": {}}, ads_txt=[]), destino)
+        self.assertFalse((destino / "ads.txt").exists())
+
+    def test_las_lineas_de_otra_red_se_suman_a_la_de_adsense(self):
+        """Conviven en el mismo archivo: no es «una red, un ads.txt»."""
+        lineas = construir_sitio.lineas_de_ads_txt(self._cfg(
+            adsense={"cliente": "ca-pub-123", "bloques": {}},
+            ads_txt=["ezoic.com, 99999, DIRECT, 8a85b64e4e6b0e67"]))
+        self.assertEqual(lineas, ["google.com, pub-123, DIRECT, f08c47fec0942fa0",
+                                  "ezoic.com, 99999, DIRECT, 8a85b64e4e6b0e67"])
+
+    def test_una_linea_rota_no_llega_al_archivo(self):
+        """Sale de un fichero que edita una persona a mano. Lo que no tenga la
+        forma de una línea de ads.txt se descarta; las buenas siguen."""
+        malas = ["basura sin comas", "ezoic.com, 1", "ezoic.com, 1, QUIZAS",
+                 "<script>alert(1)</script>", ""]
+        lineas = construir_sitio.lineas_de_ads_txt(self._cfg(
+            adsense={"cliente": "", "bloques": {}},
+            ads_txt=malas + ["ezoic.com, 77, RESELLER, abc123"]))
+        self.assertEqual(lineas, ["ezoic.com, 77, RESELLER, abc123"])
+
+    def test_no_se_repite_una_linea(self):
+        lineas = construir_sitio.lineas_de_ads_txt(self._cfg(
+            adsense={"cliente": "ca-pub-123", "bloques": {}},
+            ads_txt=["google.com, pub-123, DIRECT, f08c47fec0942fa0",
+                     "ezoic.com, 5, DIRECT", "ezoic.com, 5, DIRECT"]))
+        self.assertEqual(lineas, ["google.com, pub-123, DIRECT, f08c47fec0942fa0",
+                                  "ezoic.com, 5, DIRECT"])
+
+    def test_el_archivo_publicado_hoy_sigue_igual(self):
+        """Con `ads_txt` vacío —como está hoy— el archivo no cambia ni un byte
+        respecto de lo que AdSense ya tiene rastreado."""
+        self.assertEqual(
+            (RAIZ / "docs" / "ads.txt").read_text(encoding="utf-8"),
+            "google.com, pub-6339208855562328, DIRECT, f08c47fec0942fa0\n")
+
+
 class TestLaVerificacionDeLosBuscadores(unittest.TestCase):
     """La etiqueta con la que Yandex Webmaster y Search Console comprueban que
     el sitio es tuyo.

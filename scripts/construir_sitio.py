@@ -5038,20 +5038,51 @@ def construir_programa(cfg, t, idiomas, destino) -> None:
                 encoding="utf-8")
 
 
+# Una línea de ads.txt: dominio, identificador, DIRECT o RESELLER, y a veces
+# el id de la autoridad certificadora. Lo que no case con esto no se escribe.
+LINEA_ADS_TXT = re.compile(r"^[A-Za-z0-9.\-]+,\s*[A-Za-z0-9_.\-]+,\s*(DIRECT|RESELLER)(,\s*[A-Za-z0-9_.\-]+)?$", re.I)
+
+
+def lineas_de_ads_txt(cfg) -> list:
+    """Las líneas del ads.txt: la de AdSense más las de las otras redes.
+
+    Cada red que revenda tu inventario necesita la suya o no te paga, y
+    conviven en el mismo archivo: no es «una red, un ads.txt». Las de más
+    van en `ads_txt` del YAML, tal cual las entrega la red —Ezoic da una
+    lista larga, de decenas de renglones—.
+
+    SE SANEA CADA LÍNEA, por lo mismo que el identificador de Yandex: sale de
+    un fichero que edita una persona a mano y acá un renglón inventado no
+    rompe la página, hace algo peor —deja el archivo inválido y entonces NO
+    TE PAGA NINGUNA red, en silencio—. Lo que no tenga la forma de una línea
+    de ads.txt se descarta.
+
+    Y SIN REPETIR: la misma línea dos veces no suma nada y algunos
+    validadores la marcan."""
+    lineas = []
+    cliente = (cfg.get("adsense") or {}).get("cliente") or ""
+    numero = cliente.replace("ca-pub-", "").strip()
+    if numero:
+        lineas.append(f"google.com, pub-{numero}, DIRECT, f08c47fec0942fa0")
+    for cruda in (cfg.get("ads_txt") or []):
+        linea = " ".join(str(cruda).split())
+        if LINEA_ADS_TXT.match(linea) and linea not in lineas:
+            lineas.append(linea)
+    return lineas
+
+
 def construir_ads_txt(cfg, destino) -> None:
-    """ads.txt, que AdSense exige para pagar el inventario del sitio.
+    """ads.txt, que las redes exigen para pagar el inventario del sitio.
 
     Tiene que estar en la RAÍZ del dominio: google.com/ads.txt, no
     google.com/algo/ads.txt. Por eso en GitHub Pages solo sirve con dominio
     propio: en ianmusicall-max.github.io/espanol-desde-ruso/ este archivo cae en
-    /espanol-desde-ruso/ads.txt, donde AdSense no lo mira nunca. Sin cliente no
-    se escribe: un ads.txt vacío es peor que ninguno."""
-    cliente = (cfg.get("adsense") or {}).get("cliente") or ""
-    numero = cliente.replace("ca-pub-", "").strip()
-    if not numero:
+    /espanol-desde-ruso/ads.txt, donde nadie lo mira nunca. Sin ninguna línea
+    no se escribe: un ads.txt vacío es peor que ninguno."""
+    lineas = lineas_de_ads_txt(cfg)
+    if not lineas:
         return
-    destino.joinpath("ads.txt").write_text(
-        f"google.com, pub-{numero}, DIRECT, f08c47fec0942fa0\n", encoding="utf-8")
+    destino.joinpath("ads.txt").write_text("\n".join(lineas) + "\n", encoding="utf-8")
 
 
 def construir_cname(cfg, destino) -> None:
