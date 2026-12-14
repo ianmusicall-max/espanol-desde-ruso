@@ -429,10 +429,18 @@ class TestElSitio(unittest.TestCase):
 
     def test_las_tablas_van_en_su_propia_caja_con_scroll(self):
         """Una tabla de diálogo no cabe en un móvil; si no se encierra, empuja
-        la página entera y el texto se sale."""
+        la página entera y el texto se sale.
+
+        Cuenta cualquier `<table ...>` y cualquier envoltorio
+        `tabla-env ...`, no el texto exacto `<table>` ni `<div
+        class="tabla-env">`: la tabla de vocabulario lleva `role="table"` y
+        la de diálogo una segunda clase (`tabla-dialogo`), así que contar el
+        literal exacto acusaba de huérfanas a tablas que SÍ estaban
+        envueltas."""
         destino = self._construir()
         pagina = (destino / "semana-01" / "dia-1.html").read_text(encoding="utf-8")
-        self.assertEqual(pagina.count("<table>"), pagina.count('<div class="tabla-env">'))
+        self.assertEqual(len(re.findall(r"<table[ >]", pagina)),
+                          len(re.findall(r'<div class="tabla-env', pagina)))
 
     def test_el_boton_de_dia_y_noche_esta_en_todas_las_paginas(self):
         destino = self._construir()
