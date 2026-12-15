@@ -667,6 +667,15 @@ input[type=checkbox]{margin-inline-end:.45rem}
    minutos que dura la lección en vez de perderse al primer scroll. El
    `max-height` lo deja por encima de la banda de cookies y del pie. */
 .lateral{display:none}
+/* EL CORTE ES SOLO POR ANCHO, Y ESO INCLUYE AL iPAD APAISADO a propósito
+   (1133 a 1366px): lo pidió el profesor y ahí el margen existe igual que en
+   un portátil.
+
+   Se probó dejarlo fuera con `pointer:fine` —porque en esa pantalla el
+   lateral se junta con el Floor Ad de `touch`— y se descartó: los dos
+   conviven a propósito. Ninguno tapa texto: uno vive en el borde inferior y
+   el otro en el margen que la columna de 44rem deja libre. Lo que sigue
+   descartado es el Fullscreen, que sí cubre la lección. */
 @media(min-width:70rem){
   .lateral{display:block;position:fixed;z-index:5;
     top:calc(var(--alto-cabecera,3.5rem) + 1.2rem);
@@ -1628,6 +1637,6 @@ devuelve.</em> · 8. <em>Me molesta la música a las dos de la madrugada.</em></
 
 
 <aside class="lateral" aria-hidden="true"><div class="anuncio" data-etiqueta="Ads"><div id="yandex_rtb_R-A-20290424-4"></div><script>window.yaContextCb.push(()=>{Ya.Context.AdvManager.render({"blockId":"R-A-20290424-4","renderTo":"yandex_rtb_R-A-20290424-4"})})</script></div></aside>
-<script>window.yaContextCb.push(()=>{Ya.Context.AdvManager.render({"blockId":"R-A-20290424-3","type":"floorAd","platform":"touch"})})</script>
+<script>window.yaContextCb.push(()=>{Ya.Context.AdvManager.render({"blockId":"R-A-20290424-3","type":"floorAd","platform":"touch"})})</script><script>window.yaContextCb.push(()=>{Ya.Context.AdvManager.render({"blockId":"R-A-20290424-5","type":"floorAd","platform":"desktop"})})</script>
 </body>
 </html>
