@@ -207,6 +207,23 @@ telegram:
   canal: ""
   desde: "2026-10-31"
   ilustradas_desde: "2026-11-30"
+  # El ritmo del canal, POR TRAMOS. Cada uno dice desde cuándo rige y a qué
+  # horas (de Madrid) sale una publicación; cuántas al día es cuántas horas
+  # tiene, así que el número y el horario no pueden contradecirse.
+  #
+  # NO se edita el tramo viejo para cambiar el ritmo: SE AÑADE UNO. El índice
+  # se calcula de la fecha, así que subir el multiplicador del tramo en curso
+  # cambia la cuenta hacia atrás — medido el 2026-12-15, pasar de 3 a 4 de
+  # golpe se saltaba DOCE palabras sin error y sin aviso.
+  #
+  # Las horas tienen que ser las del cron de
+  # `.github/workflows/palabra-del-dia.yml`, y hay una prueba que lo exige:
+  # un cron sin turno no publicaría, y un turno sin cron no saldría nunca.
+  ritmo:
+    - desde: "2026-11-30"
+      horas: [8, 13, 19]
+    - desde: "2026-12-15"      # cuatro al día, a petición del profesor
+      horas: [8, 12, 16, 20]
 
 # Personaje virtual del curso. Su identidad no corresponde al autor humano.
 especialista:

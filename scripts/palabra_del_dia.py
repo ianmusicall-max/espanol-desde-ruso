@@ -145,8 +145,58 @@ def numero_del_dia(fecha: dt.date, desde: dt.date) -> int:
     return (fecha - desde).days + 1
 
 
+# El ritmo del canal POR TRAMOS, y no un número suelto de veces al día.
+#
+# POR QUÉ HACE FALTA UN TRAMO Y NO UNA CONSTANTE: el índice se calcula de la
+# fecha —«qué día sale cuál no vive en ningún contador en disco»— con
+# `días transcurridos × por_día + turno`. Subir ese multiplicador de 3 a 4
+# cambia la cuenta HACIA ATRÁS: medido el 2026-12-15, el día 15 pasaría del
+# índice 45 al 60 y **doce palabras no saldrían nunca**, sin error y sin
+# aviso. Por tramos, cada uno aporta lo suyo y la serie no salta.
+#
+# Y el ritmo son las HORAS y no un número: así el «cuántas» y el «a qué
+# hora» no pueden decir cosas distintas. Las horas tienen que ser las del
+# cron de `.github/workflows/palabra-del-dia.yml`, y hay una prueba.
+RITMO_POR_DEFECTO = ((8, 13, 19),)
+
+
+def tramos_de_ritmo(tg: dict, ilustradas_desde: dt.date) -> list[tuple[dt.date, tuple[int, ...]]]:
+    """Los tramos del ritmo, ordenados y empezando en `ilustradas_desde`."""
+    crudos = tg.get("ritmo") or []
+    if not crudos:
+        return [(ilustradas_desde, RITMO_POR_DEFECTO[0])]
+    tramos = sorted((dt.date.fromisoformat(str(r["desde"])), tuple(r["horas"]))
+                    for r in crudos)
+    # El primero manda desde el arranque: un tramo que empezara después
+    # dejaría los días anteriores sin ritmo y sin publicación.
+    tramos[0] = (min(tramos[0][0], ilustradas_desde), tramos[0][1])
+    return tramos
+
+
+def indice_social(tramos, fecha: dt.date, turno: int) -> int | None:
+    """Cuántas publicaciones van antes de este turno, contando por tramos."""
+    antes = 0
+    for i, (inicio, horas) in enumerate(tramos):
+        if fecha < inicio:
+            return None
+        fin = tramos[i + 1][0] if i + 1 < len(tramos) else None
+        if fin is None or fecha < fin:
+            return antes + (fecha - inicio).days * len(horas) + turno
+        antes += (fin - inicio).days * len(horas)
+    return None
+
+
+def horas_del_dia(tramos, fecha: dt.date) -> tuple[int, ...]:
+    """Las horas que rigen ese día."""
+    vigente = tramos[0][1]
+    for inicio, horas in tramos:
+        if fecha >= inicio:
+            vigente = horas
+    return vigente
+
+
 def numero_social(lista: list[dict], desde: dt.date, anterior: dt.date,
-                  fecha: dt.date, turno: int) -> int | None:
+                  fecha: dt.date, turno: int, tramos=None) -> int | None:
     """Avanza por las unidades pendientes hasta la primera sin imágenes."""
     primero = numero_del_dia(desde, anterior)
     pendientes = enumerate(lista[primero - 1:], primero)
@@ -156,7 +206,11 @@ def numero_social(lista: list[dict], desde: dt.date, anterior: dt.date,
         if not unidad:
             break
         ilustradas.extend(unidad)
-    indice = (fecha - desde).days * 3 + turno
+    if tramos is None:
+        tramos = [(desde, RITMO_POR_DEFECTO[0])]
+    indice = indice_social(tramos, fecha, turno)
+    if indice is None:
+        return None
     return ilustradas[indice] if 0 <= indice < len(ilustradas) else None
 
 
@@ -193,16 +247,23 @@ def texto(p: dict, t: dict, dominio: str) -> str:
     return "\n".join(lineas)
 
 
-# Día por medio: las publicaciones PARES llevan vídeo —la tarjeta con la voz
-# encima— y las impares, la tarjeta como foto. Lo eligió el usuario sobre las
-# dos opciones, y la razón de que haya que elegir es de Telegram: un mensaje
-# no puede tener imagen grande y sonido a la vez. `sendPhoto` no admite audio
-# y `sendAudio` reduce la imagen a una carátula de 320 px.
+# TODAS las publicaciones llevan la voz, y por eso todas son vídeo.
 #
-# Por el NÚMERO de publicación y no por el día de la semana: así reparte
-# mitad y mitad exactas, y se sabe de antemano cuál toca.
+# Lo pidió el profesor el 2026-12-15 («incluye el audio en telegram»), y la
+# razón de que haya que elegir formato es de Telegram: un mensaje no puede
+# tener imagen grande y sonido a la vez. `sendPhoto` no admite audio y
+# `sendAudio` reduce la tarjeta a una carátula de 320 px al lado del
+# reproductor. El vídeo —la tarjeta quieta con la voz encima— es la única
+# forma de que se vean las dos cosas.
+#
+# Antes alternaba par/impar, que era la mitad del canal sin oír la palabra.
+# El vídeo pesa unos pocos kB más que la foto porque la imagen es fija.
+#
+# `TARJETA_SOCIAL_FOTO` lo sigue apagando, y no es un resto: Facebook e
+# Instagram piden una IMAGEN —Instagram ni siquiera admite un archivo
+# subido— así que sus pasos del flujo lo ponen. Solo Telegram lleva vídeo.
 def toca_video(n: int) -> bool:
-    return not os.environ.get("TARJETA_SOCIAL_FOTO") and n % 2 == 0
+    return not os.environ.get("TARJETA_SOCIAL_FOTO")
 
 
 def _tarjeta(p: dict, taller: pathlib.Path):
@@ -342,17 +403,26 @@ def main(argv=None) -> int:
                 ap.error("el número de publicación no existe")
             print(a.numero)
             return 0
-        horas = (8, 13, 19)
+        ilustradas_desde = dt.date.fromisoformat(tg["ilustradas_desde"])
+        tramos = tramos_de_ritmo(tg, ilustradas_desde)
         ahora = dt.datetime.now(ZoneInfo("Europe/Madrid"))
         fecha = dt.date.fromisoformat(a.dia) if a.dia else ahora.date()
+        horas = horas_del_dia(tramos, fecha)
         if a.numero_social:
-            turno = horas.index(int(a.numero_social.split()[1]))
+            hora = int(a.numero_social.split()[1])
+            if hora not in horas:
+                print(f"El cron de las {hora} no es un turno de este ritmo "
+                      f"({', '.join(map(str, horas))}): no se publica.",
+                      file=sys.stderr)
+                return 0
+            turno = horas.index(hora)
         else:
             turno = sum(ahora.hour * 60 + ahora.minute >= h * 60 + 17
                         for h in horas)
             turno = max(0, turno - 1)
-        n = numero_social(lista, dt.date.fromisoformat(tg["ilustradas_desde"]),
-                          dt.date.fromisoformat(tg["desde"]), fecha, turno)
+        n = numero_social(lista, ilustradas_desde,
+                          dt.date.fromisoformat(tg["desde"]), fecha, turno,
+                          tramos)
         if n is not None:
             print(n)
         else:
