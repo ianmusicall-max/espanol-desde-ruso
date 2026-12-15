@@ -805,6 +805,15 @@ input[type=checkbox]{margin-inline-end:.45rem}
    minutos que dura la lección en vez de perderse al primer scroll. El
    `max-height` lo deja por encima de la banda de cookies y del pie. */
 .lateral{display:none}
+/* EL CORTE ES SOLO POR ANCHO, Y ESO INCLUYE AL iPAD APAISADO a propósito
+   (1133 a 1366px): lo pidió el profesor y ahí el margen existe igual que en
+   un portátil.
+
+   Se probó dejarlo fuera con `pointer:fine` —porque en esa pantalla el
+   lateral se junta con el Floor Ad de `touch`— y se descartó: los dos
+   conviven a propósito. Ninguno tapa texto: uno vive en el borde inferior y
+   el otro en el margen que la columna de 44rem deja libre. Lo que sigue
+   descartado es el Fullscreen, que sí cubre la lección. */
 @media(min-width:70rem){
   .lateral{display:block;position:fixed;z-index:5;
     top:calc(var(--alto-cabecera,3.5rem) + 1.2rem);
@@ -2491,6 +2500,17 @@ def anuncios_flotantes(cfg: dict) -> str:
     solo móvil y `desktop` solo escritorio. Un bloque de `touch` en un
     escritorio no sale, sin error y sin aviso, así que para cubrir los dos
     hacen falta DOS bloques creados en el panel, uno por plataforma.
+
+    CONVIVE CON EL LATERAL a propósito (decisión del profesor, 2026-12-15).
+    En escritorio y en iPad apaisado salen los dos: la barra abajo y el
+    rascacielos al costado, más los dos banners del texto. Son cuatro, y se
+    aceptan porque ninguno tapa una palabra —uno vive en el borde inferior y
+    el otro en el margen que la columna de 44rem deja libre—. Lo que sigue
+    descartado es el Fullscreen, que sí cubre la lección.
+
+    Quién ve cuál lo decide Yandex por su cuenta: un bloque `touch` no se
+    sirve en un escritorio y uno `desktop` no se sirve en un teléfono, así
+    que los dos pueden convivir en la misma página sin pisarse.
 
     Los tres valores se comprueban contra una lista cerrada: van dentro de un
     `<script>` y ante cualquier duda no se escribe la llamada. Un flotante que

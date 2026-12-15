@@ -115,13 +115,20 @@ yandex:
   #
   # CADA BLOQUE ES DE UNA PLATAFORMA: `touch` es solo móvil y `desktop` solo
   # escritorio. Un bloque de `touch` abierto en un escritorio no sale, sin
-  # error y sin aviso. Para cubrir los dos hacen falta DOS bloques creados en
-  # el panel; hoy está solo el de móvil, que es de donde viene casi todo el
-  # tráfico de este curso.
+  # error y sin aviso, así que para cubrir los dos hacen falta DOS bloques
+  # creados en el panel, uno por plataforma. Están los dos.
+  #
+  # Y CONVIVEN CON EL LATERAL, decisión del profesor: en escritorio salen la
+  # barra de abajo y el rascacielos del costado, más los dos banners del
+  # texto. Son cuatro, y se aceptan porque ninguno tapa una palabra. Lo que
+  # sigue descartado es el Fullscreen, que sí cubre la lección.
   flotantes:
     - id: "R-A-20290424-3"       # «Barra inferior», 2026-12-15
       tipo: "floorAd"
       plataforma: "touch"
+    - id: "R-A-20290424-5"       # «Barra inferior escritorio», 2026-12-15
+      tipo: "floorAd"
+      plataforma: "desktop"
 
 # Líneas de más para el `ads.txt`, aparte de la de AdSense, que se escribe
 # sola a partir de `adsense.cliente`. Vacío = solo esa.

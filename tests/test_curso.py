@@ -3857,13 +3857,26 @@ class TestElAnuncioLateral(unittest.TestCase):
         self.assertIn(".lateral{display:none}", css,
                       "tiene que nacer oculto: sin el corte se dibuja en el móvil")
         ancho = float(re.search(r"--ancho:(\d+(?:\.\d+)?)rem", css).group(1))
-        corte = float(re.search(r"@media\(min-width:(\d+(?:\.\d+)?)rem\)\{\s*\.lateral\{display:block",
+        corte = float(re.search(r"@media\(min-width:(\d+(?:\.\d+)?)rem\)[^{]*\{\s*\.lateral\{display:block",
                                 css).group(1))
         aire = float(re.search(r"width:min\(300px,calc\(50vw - var\(--ancho\)/2 - (\d+(?:\.\d+)?)rem\)\)",
                                css).group(1))
         libre = (corte / 2 - ancho / 2 - aire) * 16   # px disponibles en el corte
         self.assertGreaterEqual(libre, 160,
                                 f"en el corte quedan {libre:.0f}px: no entra ni un rascacielos")
+
+    def test_el_corte_es_solo_por_ancho_para_que_entre_el_ipad(self):
+        """El iPad apaisado (1133 a 1366px) tiene que ver el lateral: lo pidió
+        el profesor y ahí el margen existe igual que en un portátil.
+
+        Se probó con `pointer:fine` para dejarlo fuera —porque ahí se junta
+        con el Floor Ad de `touch`— y se descartó: los dos conviven a
+        propósito, ninguno tapa texto. Esta prueba está para que el corte no
+        vuelva a estrecharse sin que esa decisión se relea."""
+        regla = re.search(r"@media([^{]*)\{\s*\.lateral\{display:block", construir_sitio.CSS).group(1)
+        self.assertNotIn("pointer", regla, "el iPad apaisado tiene que entrar")
+        corte = float(re.search(r"min-width:(\d+(?:\.\d+)?)rem", regla).group(1))
+        self.assertLessEqual(corte * 16, 1133, "el iPad mini apaisado mide 1133px")
 
 
 class TestElAnuncioFlotante(unittest.TestCase):
@@ -3937,14 +3950,18 @@ class TestElAnuncioFlotante(unittest.TestCase):
         self.assertEqual(salida.replace("xonloadalert1", "limpio"), limpia,
                          "la llamada tiene que quedar idéntica salvo el id saneado")
 
-    def test_cada_bloque_es_de_una_sola_plataforma(self):
-        """`touch` no sale en escritorio y `desktop` no sale en móvil, sin
-        error y sin aviso. Si algún día se quiere cubrir los dos, son dos
-        bloques: esta prueba está para que ese día se lea este motivo."""
-        cfg = construir_sitio.cargar_config()
-        flotantes = (cfg.get("yandex") or {}).get("flotantes") or []
-        self.assertEqual([f["plataforma"] for f in flotantes], ["touch"],
-                         "hoy solo hay bloque de móvil; para escritorio hace falta otro")
+    def test_no_hay_dos_bloques_para_la_misma_plataforma(self):
+        """`touch` no sale en escritorio y `desktop` no sale en móvil, así que
+        los dos conviven sin pisarse — pero DOS de la misma plataforma sí se
+        pisarían, y serían dos barras al mismo borde de la pantalla.
+
+        Cada plataforma necesita su propio bloque creado en el panel: el id
+        es lo que Yandex mira, no el `platform` que le mandemos."""
+        flotantes = (construir_sitio.cargar_config().get("yandex") or {}).get("flotantes") or []
+        plataformas = [f["plataforma"] for f in flotantes]
+        self.assertEqual(len(plataformas), len(set(plataformas)), plataformas)
+        self.assertEqual(len({f["id"] for f in flotantes}), len(flotantes),
+                         "el mismo id en dos plataformas no es una colocación válida")
 
 
 class TestElAdsTxt(unittest.TestCase):
