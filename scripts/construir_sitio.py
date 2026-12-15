@@ -2396,8 +2396,12 @@ def hay_yandex(cfg):
     Se enciende por BLOQUE y no por cuenta, al revés que AdSense: aquí no hay
     un identificador de editor que valga para todo, cada hueco tiene el suyo
     (`R-A-…-1`). Así que basta con que uno esté puesto para que haga falta el
-    cargador y el aviso de cookies."""
-    return any((cfg.get("yandex") or {}).get("bloques", {}).values())
+    cargador y el aviso de cookies.
+
+    Cuenta también los flotantes: un Floor Ad solo también necesita el
+    cargador, y sin él la barra no se dibujaría y nadie se enteraría."""
+    yan = cfg.get("yandex") or {}
+    return bool(any((yan.get("bloques") or {}).values()) or yan.get("flotantes"))
 
 
 def necesita_cookies(cfg):
@@ -2423,6 +2427,51 @@ def _anuncio_yandex(bloque: str) -> str:
             f"<script>window.yaContextCb.push(()=>{{"
             f'Ya.Context.AdvManager.render({{"blockId":"{seguro}","renderTo":"{destino}"}})'
             f"}})</script></div>")
+
+
+# Lo que Yandex acepta en un bloque flotante. Lista cerrada a propósito: el
+# valor se escribe DENTRO de un <script>, donde `html.escape` no protege de
+# nada —una comilla cerraría la llamada— y sale de un YAML que edita una
+# persona a mano. Un tipo que Yandex no conozca no dibuja nada y no avisa.
+TIPOS_FLOTANTES = ("floorAd", "topAd", "fullscreen")
+PLATAFORMAS_FLOTANTES = ("touch", "desktop")
+
+
+def anuncios_flotantes(cfg: dict) -> str:
+    """Los bloques que se posicionan solos sobre la página (Floor Ad y
+    compañía), en vez de ocupar un hueco del contenido.
+
+    POR QUÉ NO SON UNA RANURA MÁS: `cabecera`, `dentro` y `pie` son lugares
+    del texto y cada uno lleva su `<div>` con un `renderTo` que apunta a él.
+    Un Floor Ad no tiene dónde ir: es una capa fija al borde de la pantalla,
+    así que su llamada no lleva `renderTo` sino `type` y `platform`, y Yandex
+    la coloca. Meterlo en `bloques` habría hecho que se dibujara un contenedor
+    vacío en mitad de la lección.
+
+    CADA BLOQUE DECLARA SU PLATAFORMA, y esto no es un detalle: `touch` es
+    solo móvil y `desktop` solo escritorio. Un bloque de `touch` en un
+    escritorio no sale, sin error y sin aviso, así que para cubrir los dos
+    hacen falta DOS bloques creados en el panel, uno por plataforma.
+
+    Los tres valores se comprueban contra una lista cerrada: van dentro de un
+    `<script>` y ante cualquier duda no se escribe la llamada. Un flotante que
+    falta se nota menos que un `<head>` roto, pero las dos cosas se arreglan
+    igual de rápido y solo una se puede explotar."""
+    partes = []
+    for bloque in ((cfg.get("yandex") or {}).get("flotantes") or []):
+        if not isinstance(bloque, dict):
+            continue
+        ident = re.sub(r"[^A-Za-z0-9_-]", "", str(bloque.get("id") or ""))
+        tipo = str(bloque.get("tipo") or "")
+        plataforma = str(bloque.get("plataforma") or "")
+        if not ident or tipo not in TIPOS_FLOTANTES or plataforma not in PLATAFORMAS_FLOTANTES:
+            continue
+        partes.append(
+            f"<script>window.yaContextCb.push(()=>{{"
+            f'Ya.Context.AdvManager.render({{"blockId":"{ident}",'
+            f'"type":"{tipo}","platform":"{plataforma}"}})'
+            f"}})</script>")
+    return "".join(partes)
 
 
 def anuncio(cfg: dict, ranura: str) -> str:
@@ -2756,6 +2805,7 @@ def pagina(cfg, t, idiomas, idioma, titulo, cuerpo, *, descripcion="", pagina_id
 {f'<script>window.CURSO_QUIZ={json.dumps(quiz, ensure_ascii=False)};{QUIZ_JS}</script>' if quiz else ""}
 {f'<script>window.CURSO_HUECOS={json.dumps({"ejercicios": huecos, "t": t["huecos"]}, ensure_ascii=False)};{HUECOS_JS}</script>' if huecos else ""}
 {f'<script>{CASILLA_JS}</script>' if 'hueco-escribir' in cuerpo else ""}
+{anuncios_flotantes(cfg) if 'class="anuncio"' in cuerpo else ""}
 </body>
 </html>"""
 

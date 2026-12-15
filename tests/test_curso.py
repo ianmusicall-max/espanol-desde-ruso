@@ -3814,6 +3814,78 @@ class TestLaClaveDeLosEjercicios(unittest.TestCase):
         self.assertIn(f'data-ocultar="{html.escape(L["clave_ocultar"])}"', p)
 
 
+class TestElAnuncioFlotante(unittest.TestCase):
+    """El Floor Ad: la barra fija al borde de la pantalla.
+
+    No es una ranura del texto, así que lo que se vigila es distinto: que la
+    llamada lleve `type` y `platform` y NO un contenedor, que aparezca solo
+    donde ya hay anuncios, y que un valor inventado en el YAML no acabe
+    dentro de un `<script>`."""
+
+    BLOQUE = "R-A-20290424-3"
+
+    def _con(self, flotantes, bloques=None):
+        cfg = copy.deepcopy(construir_sitio.cargar_config())
+        cfg["adsense"] = {"cliente": "", "bloques": {}}
+        cfg["analitica"] = {"google": ""}
+        cfg["yandex"] = {"bloques": bloques or {}, "flotantes": flotantes}
+        destino = pathlib.Path(tempfile.mkdtemp())
+        construir_sitio.construir(destino, cfg, construir_sitio.cargar_textos())
+        return destino
+
+    def _flotante(self, **cambios):
+        base = {"id": self.BLOQUE, "tipo": "floorAd", "plataforma": "touch"}
+        base.update(cambios)
+        return [base]
+
+    def test_la_llamada_lleva_tipo_y_plataforma_y_no_contenedor(self):
+        """Un Floor Ad se posiciona solo: con `renderTo` Yandex lo metería en
+        un hueco del texto, y un `<div>` vacío dejaría un agujero."""
+        p = (self._con(self._flotante(), {"pie": "R-A-20290424-2"})
+             / "semana-01" / "dia-1.html").read_text(encoding="utf-8")
+        self.assertIn(f'"blockId":"{self.BLOQUE}","type":"floorAd","platform":"touch"', p)
+        self.assertNotIn(f"yandex_rtb_{self.BLOQUE}", p)
+
+    def test_sale_donde_hay_anuncios_y_no_donde_no(self):
+        """La privacidad, el contacto y los documentos del programa no llevan
+        publicidad; una barra fija encima sería publicidad igual."""
+        destino = self._con(self._flotante(), {"pie": "R-A-20290424-2"})
+        self.assertIn(self.BLOQUE, (destino / "semana-01" / "dia-1.html").read_text(encoding="utf-8"))
+        for limpia in ("privacy.html", "kontakt.html", "test.html"):
+            self.assertNotIn(self.BLOQUE, (destino / limpia).read_text(encoding="utf-8"), limpia)
+
+    def test_un_flotante_solo_tambien_trae_el_cargador(self):
+        """Sin `context.js` la barra no se dibuja, y no avisa."""
+        p = (self._con(self._flotante()) / "semana-01" / "dia-1.html").read_text(encoding="utf-8")
+        self.assertIn("ads/system/context.js", p)
+        self.assertEqual(p.count("ads/system/context.js"), 1)
+
+    def test_un_valor_inventado_no_llega_al_script(self):
+        """Va dentro de un `<script>`, donde html.escape no protege: una
+        comilla cerraría la llamada. Ante la duda no se escribe nada."""
+        cfg = copy.deepcopy(construir_sitio.cargar_config())
+        for malo in (self._flotante(tipo="popup"),
+                     self._flotante(plataforma="tv"),
+                     self._flotante(id=""),
+                     ["no soy un diccionario"],
+                     []):
+            cfg["yandex"] = {"bloques": {}, "flotantes": malo}
+            self.assertEqual(construir_sitio.anuncios_flotantes(cfg), "", repr(malo))
+        cfg["yandex"] = {"bloques": {}, "flotantes": self._flotante(id='x" onload="alert(1)')}
+        salida = construir_sitio.anuncios_flotantes(cfg)
+        self.assertNotIn("onload", salida)
+        self.assertNotIn('"x"', salida)
+
+    def test_cada_bloque_es_de_una_sola_plataforma(self):
+        """`touch` no sale en escritorio y `desktop` no sale en móvil, sin
+        error y sin aviso. Si algún día se quiere cubrir los dos, son dos
+        bloques: esta prueba está para que ese día se lea este motivo."""
+        cfg = construir_sitio.cargar_config()
+        flotantes = (cfg.get("yandex") or {}).get("flotantes") or []
+        self.assertEqual([f["plataforma"] for f in flotantes], ["touch"],
+                         "hoy solo hay bloque de móvil; para escritorio hace falta otro")
+
+
 class TestElAdsTxt(unittest.TestCase):
     """Las líneas con las que cada red cobra el inventario del sitio.
 

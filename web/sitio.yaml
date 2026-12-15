@@ -100,6 +100,27 @@ yandex:
     cabecera: "R-A-20290424-1"   # el bloque de arriba, debajo del título
     dentro: ""         # entre la teoría y los ejercicios — vacía a propósito
     pie: "R-A-20290424-2"        # al final del texto
+  # Los que se posicionan SOLOS sobre la página, en vez de ocupar un hueco
+  # del texto. No son una ranura más: un Floor Ad es una capa fija al borde
+  # de la pantalla, así que su llamada no lleva `renderTo` y no se le dibuja
+  # ningún contenedor.
+  #
+  # Se eligió Floor Ad sobre Fullscreen el 2026-12-15, con los números
+  # delante: la barra de abajo está visible los 30 minutos que dura la
+  # lección —viewability alta, que es lo que Yandex paga— y no tapa el texto.
+  # El Fullscreen paga más por impresión pero recibe al visitante nuevo con
+  # la pantalla tapada antes de ver el curso, que es justo al que todavía no
+  # decidió si se queda.
+  #
+  # CADA BLOQUE ES DE UNA PLATAFORMA: `touch` es solo móvil y `desktop` solo
+  # escritorio. Un bloque de `touch` abierto en un escritorio no sale, sin
+  # error y sin aviso. Para cubrir los dos hacen falta DOS bloques creados en
+  # el panel; hoy está solo el de móvil, que es de donde viene casi todo el
+  # tráfico de este curso.
+  flotantes:
+    - id: "R-A-20290424-3"       # «Barra inferior», 2026-12-15
+      tipo: "floorAd"
+      plataforma: "touch"
 
 # Líneas de más para el `ads.txt`, aparte de la de AdSense, que se escribe
 # sola a partir de `adsense.cliente`. Vacío = solo esa.
