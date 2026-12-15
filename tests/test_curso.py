@@ -4242,7 +4242,10 @@ class TestLaRedDeYandex(unittest.TestCase):
         self.assertIn(self.textos["es"]["privacidad"]["anuncios_yandex"][:40], priv)
         self.assertIn("yandex.ru/support", priv, "hace falta el enlace para desactivar")
         sin = (self._con() / "es" / "privacy.html").read_text(encoding="utf-8")
-        self.assertNotIn("Yandex", sin)
+        self.assertNotIn(
+            "Yandex", sin,
+            "sin la red configurada no se la nombra en ninguna parte de la página, "
+            "ni en un comentario del CSS: el CSS va en línea en las 377")
 
     def test_el_identificador_no_puede_inyectar_codigo(self):
         """El identificador sale de un YAML que edita una persona a mano y se

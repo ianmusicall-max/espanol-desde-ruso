@@ -2763,6 +2763,19 @@ anuncio es de las cosas que cuestan la cuenta. El precio del camino elegido es
 visibilidad, que es lo que paga; el beneficio es que el lector no tiene nada
 de lo que querer escapar.
 
+**Y una prueba vieja se puso en rojo con razón, por un comentario mío.** El
+porqué de arriba lo escribí primero DENTRO del CSS, nombrando a Yandex — y el
+CSS va en línea en las 377 páginas, así que
+`test_enciende_el_aviso_de_cookies_y_la_politica` encontró «Yandex» en la
+política de privacidad de un sitio construido **sin** la red. Esa guarda
+existe justamente para que la política no afirme lo que el sitio no carga, y
+tenía razón aunque un comentario no sea una afirmación para el lector.
+
+Se arregló donde estaba el defecto —el comentario del CSS ya no nombra la red
+y el porqué entero vive aquí— y **no aflojando la prueba**, que habría sido
+mirar solo el texto visible. De paso el CSS que viaja en cada página pesa
+quince líneas menos.
+
 ### AdSense: diez correos y ningún humano
 
 Se revisó el correo por última vez a pedido del profesor. **No hay ningún
