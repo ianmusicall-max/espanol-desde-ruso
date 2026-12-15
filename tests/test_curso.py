@@ -10,6 +10,7 @@ import dataclasses
 import html
 import json
 import math
+import os
 import pathlib
 import re
 import shutil
@@ -5060,25 +5061,29 @@ class TestLaPalabraDelDia(unittest.TestCase):
         self.assertEqual({}, archivos)
         self.assertEqual("x", campos["text"])
 
-    def test_la_tarjeta_sale_dia_por_medio_en_video_y_en_foto(self):
-        """Lo eligió el usuario: las dos cosas, intercaladas.
+    def test_la_tarjeta_con_voz_sale_siempre_en_video(self):
+        """Antes iba día por medio y media mitad del canal no sonaba.
 
-        Y hay que elegir porque Telegram no deja imagen grande y sonido en
-        el mismo mensaje: `sendPhoto` no admite audio y `sendAudio` reduce
-        la imagen a una carátula de 320 px.
-        """
+        Hay que elegir formato porque Telegram no deja imagen grande y
+        sonido en el mismo mensaje: `sendPhoto` no admite audio y
+        `sendAudio` reduce la tarjeta a una carátula de 320 px. El vídeo
+        —la tarjeta quieta con la voz encima— enseña las dos cosas.
+
+        Se prueban un número PAR y uno IMPAR a propósito: son justo los dos
+        que antes se repartían, así que si alguien vuelve a meter una
+        alternancia esto se pone en rojo."""
         import tempfile
 
         con_voz = next(p for p in self.lista if p["mp3"])
         with tempfile.TemporaryDirectory() as tmp:
             taller = pathlib.Path(tmp)
-            par = palabra_del_dia._pedido(con_voz, "x", "@c", 2, taller)
-            impar = palabra_del_dia._pedido(con_voz, "x", "@c", 3, taller)
-        self.assertEqual("sendVideo", par[0])
-        self.assertEqual({"video"}, set(par[2]))
-        self.assertEqual("sendPhoto", impar[0])
-        self.assertEqual({"photo"}, set(impar[2]))
-        self.assertEqual("x", par[1]["caption"])
+            for n in (2, 3):
+                with self.subTest(n=n):
+                    metodo, campos, archivos = palabra_del_dia._pedido(
+                        con_voz, "x", "@c", n, taller)
+                    self.assertEqual("sendVideo", metodo)
+                    self.assertEqual({"video"}, set(archivos))
+                    self.assertEqual("x", campos["caption"])
 
     def test_una_palabra_sin_voz_nunca_sale_en_video(self):
         """Son 101 de 2.984. Un vídeo mudo es una foto que pesa diez veces
@@ -5092,11 +5097,79 @@ class TestLaPalabraDelDia(unittest.TestCase):
         self.assertEqual("sendPhoto", metodo)
         self.assertEqual({"photo"}, set(archivos))
 
-    def test_el_reparto_es_mitad_y_mitad(self):
-        """Por el NÚMERO de publicación y no por el día de la semana: así
-        son mitades exactas y se sabe de antemano cuál toca."""
-        videos = sum(1 for n in range(1, 101) if palabra_del_dia.toca_video(n))
-        self.assertEqual(50, videos)
+    def test_el_cron_y_el_ritmo_dicen_las_mismas_horas(self):
+        """Un cron sin turno no publica nada; un turno sin cron no sale nunca.
+
+        Las dos listas viven en sitios distintos —el flujo de GitHub y
+        `web/sitio.yaml`— y nada las ata salvo esto. El guion busca la hora
+        del cron entre los turnos del día y, si no está, se va sin publicar:
+        o sea que un desajuste cuesta una publicación por turno y por día,
+        en silencio."""
+        flujo = (RAIZ / ".github/workflows/palabra-del-dia.yml").read_text(encoding="utf-8")
+        cron = sorted(int(m) for m in re.findall(r'cron:\s*"\d+\s+(\d+)\s', flujo))
+        tg = construir_sitio.cargar_config()["telegram"]
+        tramos = palabra_del_dia.tramos_de_ritmo(
+            tg, dt.date.fromisoformat(tg["ilustradas_desde"]))
+        self.assertEqual(sorted(tramos[-1][1]), cron,
+                         "el cron del flujo y el último tramo de `telegram.ritmo` "
+                         "no dicen las mismas horas")
+
+    # Los tramos del ritmo que YA CORRIERON. Son un registro de lo que salió
+    # de verdad, no una preferencia: el índice de hoy se calcula sumando lo
+    # que aportó cada tramo anterior, así que cambiarle las horas a uno
+    # pasado mueve la cuenta entera y el canal se salta o repite palabras.
+    #
+    # Para cambiar el ritmo SE AÑADE un tramo; el que ya corrió no se toca.
+    RITMO_YA_PUBLICADO = ((dt.date(2026, 11, 30), (8, 13, 19)),)
+
+    def test_no_se_reescribe_el_ritmo_que_ya_salio(self):
+        """Subir el ritmo editando el tramo en curso cuesta palabras.
+
+        Medido el 2026-12-15: pasar de 3 a 4 de golpe llevaba el índice del
+        día 15 de 45 a 60, o sea **doce palabras que no saldrían nunca**,
+        sin error y sin aviso. Por tramos no pasa — pero solo mientras nadie
+        edite uno viejo, que es justo lo que esto vigila."""
+        tg = construir_sitio.cargar_config()["telegram"]
+        tramos = palabra_del_dia.tramos_de_ritmo(
+            tg, dt.date.fromisoformat(tg["ilustradas_desde"]))
+        n = len(self.RITMO_YA_PUBLICADO)
+        self.assertGreaterEqual(len(tramos), n)
+        self.assertEqual(
+            [(d, tuple(h)) for d, h in self.RITMO_YA_PUBLICADO],
+            [(d, tuple(h)) for d, h in tramos[:n]],
+            "se cambió un tramo que ya corrió: el canal se saltaría o "
+            "repetiría palabras. Para cambiar el ritmo se AÑADE un tramo.")
+
+    def test_la_serie_de_indices_es_continua(self):
+        """La aritmética de los tramos, de punta a punta: ni salta ni repite."""
+        tg = construir_sitio.cargar_config()["telegram"]
+        il = dt.date.fromisoformat(tg["ilustradas_desde"])
+        tramos = palabra_del_dia.tramos_de_ritmo(tg, il)
+        vistos, dia = [], il
+        fin = tramos[-1][0] + dt.timedelta(days=3)
+        while dia <= fin:
+            horas = palabra_del_dia.horas_del_dia(tramos, dia)
+            vistos += [palabra_del_dia.indice_social(tramos, dia, i)
+                       for i in range(len(horas))]
+            dia += dt.timedelta(days=1)
+        self.assertEqual(list(range(len(vistos))), vistos)
+
+    def test_todas_llevan_la_voz(self):
+        """Antes alternaba par/impar y media mitad del canal no sonaba.
+
+        Lo pidió el profesor el 2026-12-15 («incluye el audio en telegram»).
+        Un mensaje de Telegram no puede tener imagen grande y sonido a la
+        vez, así que la única forma de que se vean las dos es el vídeo: la
+        tarjeta quieta con la voz encima."""
+        self.assertTrue(all(palabra_del_dia.toca_video(n) for n in range(1, 101)),
+                        "alguna publicación saldría muda")
+
+    def test_la_variable_de_foto_sigue_apagandolo(self):
+        """Facebook e Instagram piden una IMAGEN —Instagram ni siquiera
+        admite un archivo subido— así que sus pasos del flujo la ponen."""
+        import unittest.mock
+        with unittest.mock.patch.dict(os.environ, {"TARJETA_SOCIAL_FOTO": "1"}):
+            self.assertFalse(palabra_del_dia.toca_video(2))
 
     def test_la_caratula_es_lo_que_telegram_admite(self):
         """JPEG, 320 px de lado como mucho y menos de 200 kB: está en su
@@ -7400,10 +7473,15 @@ class TestFacebookPalabra(unittest.TestCase):
         self.assertIn("https://ejemplo.com/semana-", cuerpo,
                       "el enlace tiene que ir desnudo para que sea pulsable")
 
-    def test_el_reparto_es_el_MISMO_que_el_de_telegram(self):
-        """Si cada red eligiera por su cuenta, un día Telegram enseñaría el
-        vídeo y Facebook la foto y nadie sabría por qué. La decisión vive en
-        `palabra_del_dia.toca_video`, una sola función."""
+    def test_el_formato_lo_decide_la_MISMA_funcion_que_en_telegram(self):
+        """Si cada red lo decidiera por su cuenta, el día que una cambie la
+        otra se quedaría atrás y nadie sabría por qué. La decisión vive en
+        `palabra_del_dia.toca_video`, una sola función.
+
+        Que en producción salgan distintos —Telegram en vídeo y Facebook en
+        foto— NO contradice esto y es deliberado: lo decide
+        `TARJETA_SOCIAL_FOTO`, que el paso de Facebook del flujo pone porque
+        Meta quiere una imagen, y el de Telegram no desde el 2026-12-15."""
         import tempfile
 
         p = self._p()
@@ -7510,14 +7588,22 @@ class TestFacebookPalabra(unittest.TestCase):
 
     def test_un_fallo_que_no_es_del_video_no_se_tapa(self):
         """La reserva es para el mp4 y nada más: si Meta rechaza la foto, el
-        post no salió y hay que enterarse."""
+        post no salió y hay que enterarse.
+
+        El camino de la foto se fuerza con `TARJETA_SOCIAL_FOTO`, que es
+        exactamente lo que hace el paso de Facebook del flujo. Antes se
+        buscaba un número impar, y eso dejó de existir el 2026-12-15, cuando
+        Telegram pasó a llevar la voz en TODAS: no quedaba ningún número que
+        diera foto y la prueba moría con `StopIteration`."""
+        import unittest.mock
 
         def espia(camino, campos, archivos):
             raise self.fb.FacebookDijoQueNo("(#200) nope")
 
-        n = next(i for i in range(1, 9) if not self.tg.toca_video(i))
-        with self.assertRaises(self.fb.FacebookDijoQueNo):
-            self.fb.publicar(self._p(), "x", "t", "123", n, enviar=espia)
+        with unittest.mock.patch.dict(os.environ, {"TARJETA_SOCIAL_FOTO": "1"}):
+            self.assertFalse(self.tg.toca_video(2), "no se forzó el camino de la foto")
+            with self.assertRaises(self.fb.FacebookDijoQueNo):
+                self.fb.publicar(self._p(), "x", "t", "123", 2, enviar=espia)
 
     def test_preguntar_de_quien_es_el_token_nunca_tumba_nada(self):
         """Es un diagnóstico y corre cuando algo YA falló: si tampoco se

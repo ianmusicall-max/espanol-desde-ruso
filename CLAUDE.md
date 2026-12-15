@@ -6847,6 +6847,101 @@ comando que hace el `pkill` contiene el patrón que busca, así que
 venía detrás no llega a correr. El truco es un corchete —`http[.]server`— que
 hace que el patrón no case consigo mismo.
 
+## Cuatro al día y con la voz en todas (2026-12-15)
+
+«envia 4 por dia e incluye el audio en telegram». Las dos cosas tenían una
+sorpresa al ir a medirlas.
+
+**El canal ya publicaba TRES veces al día**, no una: la nota del 2026-10-30
+describe un solo cron de las 06:17 y hacía tiempo que eran 8:17, 13:17 y
+19:17 de Madrid. Esa nota se había quedado vieja.
+
+**Y no sonaba ninguna.** El flujo ponía `TARJETA_SOCIAL_FOTO: "1"` en el paso
+de Telegram, que es justo lo que apaga el vídeo, así que la alternancia
+par/foto-impar/vídeo del 2026-11 **no llegaba a correr nunca**: salían las
+tres como foto. Lo que mete la voz es quitar esa línea, no añadir nada.
+
+### El audio: todas en vídeo, y por qué no hay otra forma
+
+**Telegram no deja imagen grande y sonido en el mismo mensaje.** `sendPhoto`
+no admite audio y `sendAudio` reduce la tarjeta a una **carátula de 320 px**
+al lado del reproductor. El vídeo —la tarjeta quieta con la voz encima— es la
+única forma de que se vean las dos. Pesa 68 KB, unos pocos más que la foto,
+porque la imagen no se mueve.
+
+`toca_video` deja de alternar y devuelve verdadero siempre que haya voz.
+**`TARJETA_SOCIAL_FOTO` se queda y no es un resto**: Facebook e Instagram
+piden una imagen —Instagram ni siquiera admite un archivo subido, solo una
+URL— así que sus pasos la ponen. Solo Telegram lleva vídeo.
+
+**El paso «qué toca hoy» también la perdió**, y eso importa: existe para que
+el registro diga qué va a salir, y con la variable puesta imprimía
+`sendPhoto` mientras el envío real era `sendVideo`. Un registro que miente.
+
+### Los cuatro al día: el ritmo va POR TRAMOS, y ésa es la decisión
+
+El índice se calcula de la fecha —«qué día sale cuál no vive en ningún
+contador en disco», del 2026-10-30— con `días × por_día + turno`. **Subir ese
+multiplicador de 3 a 4 cambia la cuenta hacia atrás.** Medido antes de tocar
+nada:
+
+```
+dias desde ilustradas_desde: 15
+con 3/dia, indices de hoy: [45, 46, 47]
+con 4/dia, indices de hoy: [60, 61, 62, 63]
+SE SALTARIAN: 12 palabras (indices 48 a 59)
+```
+
+Doce palabras que no saldrían nunca, **sin error y sin aviso**. Por eso
+`telegram.ritmo` es una lista de tramos: cada uno dice desde cuándo rige y a
+qué horas, y el índice suma lo que aportó cada tramo cerrado. Comprobado: el
+14 de diciembre termina en 44 y el 15 empieza en 45.
+
+**El ritmo son las HORAS y no un número**, así el «cuántas al día» y el «a
+qué hora» no pueden decir cosas distintas: `por_día` es `len(horas)`.
+
+**El cambio pudo empezar HOY** porque se miró el reloj: 06:24 en Madrid, o
+sea antes del primer turno. Una hora más tarde habría habido que arrancarlo
+mañana para no repetir la publicación que ya salió.
+
+**Las horas pasan de 8/13/19 a 8/12/16/20.** Añadir una cuarta sin mover las
+otras dejaba 19+22 pegadas y un hueco de trece horas por la mañana.
+
+### Las guardas, y una que escribí mal
+
+- **El cron y el ritmo tienen que decir las mismas horas.** Viven en sitios
+  distintos —el flujo de GitHub y `web/sitio.yaml`— y nada los ata salvo esto.
+  El guion busca la hora del cron entre los turnos del día y, si no está, se
+  va **sin publicar**: un desajuste cuesta una publicación por turno y por
+  día, en silencio. Probada con una hora cambiada: roja.
+- **El ritmo ya publicado no se reescribe.** `RITMO_YA_PUBLICADO` es un
+  registro de lo que salió de verdad, no una preferencia, y por eso se puede
+  fijar: editarle las horas a un tramo pasado mueve la cuenta entera. Probada
+  con las dos maniobras: **editar un tramo que ya corrió sale en rojo y
+  añadir uno nuevo en verde**, que es exactamente el contrato.
+
+**Y la primera versión de esa guarda no servía.** Comprobaba que la serie de
+índices fuera continua, y lo es **por construcción**: la función suma los
+tramos cerrados, así que no puede saltar. Al probarla con el tramo editado
+salió VERDE — una guarda tautológica, el mismo defecto que ya tuvieron
+`test_las_redes_del_repo_estan_vacias` y `test_ningun_mudo_esta_en_el_indice`.
+Lo que de verdad hay que proteger no es la aritmética sino la **historia**.
+La de la continuidad se quedó igual, pero como lo que es: una comprobación
+barata de la aritmética, no la red.
+
+**Dos pruebas viejas cambiaron de significado y se reescribieron, no se
+aflojaron**: `test_el_reparto_es_mitad_y_mitad` y
+`test_la_tarjeta_sale_dia_por_medio_en_video_y_en_foto` fijaban la
+alternancia. La segunda ahora prueba un número PAR y uno IMPAR a propósito —
+los dos que antes se repartían— así que si alguien vuelve a meter una
+alternancia se pone en rojo.
+
+### Lo que esto cambia en el calendario del canal
+
+De 3 a 4 al día, las 2.984 publicaciones pasan de unos **2 años y 9 meses a
+2 años y 1 mes**. Sigue sin repetirse al acabar: volver al principio en
+silencio haría que el canal dijera «la palabra de hoy» de algo que ya salió.
+
 ## Search Console, dado de alta (2026-10-31)
 
 El profesor lo hizo en su panel, con los pasos de aquí. **La propiedad es de

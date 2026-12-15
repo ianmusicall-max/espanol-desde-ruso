@@ -20,11 +20,21 @@ name: palabra del día
 
 on:
   schedule:
+    # CUATRO al día desde el 2026-12-15, a petición del profesor. Las horas
+    # tienen que ser las de `telegram.ritmo` en `web/sitio.yaml` —el guion
+    # busca la del cron entre los turnos de ese día— y hay una prueba que
+    # compara las dos listas: un cron de más no publicaría nada y un turno
+    # sin cron no saldría nunca.
+    #
+    # El minuto :17 y no en punto, como desde el primer día: a las en punto
+    # se juntan los crones de medio GitHub y la cola se alarga.
     - cron: "17 8 * * *"
       timezone: Europe/Madrid
-    - cron: "17 13 * * *"
+    - cron: "17 12 * * *"
       timezone: Europe/Madrid
-    - cron: "17 19 * * *"
+    - cron: "17 16 * * *"
+      timezone: Europe/Madrid
+    - cron: "17 20 * * *"
       timezone: Europe/Madrid
   # Para probarlo de un botón sin esperar a mañana. Hace falta: el envío no
   # se puede comprobar desde el contenedor donde se escribió esto.
@@ -119,13 +129,19 @@ jobs:
           n=$(python scripts/palabra_del_dia.py --numero-social "${CRON:-}" ${NUM:+--numero "$NUM"})
           echo "numero=$n" >> "$GITHUB_OUTPUT"
 
+      # SIN `TARJETA_SOCIAL_FOTO`: este paso existe para que el registro diga
+      # qué va a salir, así que tiene que ver lo mismo que el de publicar.
+      # Con la variable puesta decía `sendPhoto` mientras el envío real era
+      # `sendVideo`, que es un registro que miente.
       - name: qué toca hoy
         if: steps.entrada.outputs.numero != ''
         env:
           NUM: ${{ steps.entrada.outputs.numero }}
-          TARJETA_SOCIAL_FOTO: "1"
         run: python scripts/palabra_del_dia.py --numero "$NUM"
 
+      # SIN `TARJETA_SOCIAL_FOTO`, y ésa es la línea que mete la voz: con
+      # ella puesta las publicaciones salían como foto y el canal no sonaba
+      # NUNCA. Facebook e Instagram la conservan porque piden una imagen.
       - name: publicar
         if: steps.hay.outputs.listo == 'si' && steps.entrada.outputs.numero != ''
         continue-on-error: true
@@ -133,7 +149,6 @@ jobs:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CANAL: ${{ secrets.TELEGRAM_CANAL }}
           NUM: ${{ steps.entrada.outputs.numero }}
-          TARJETA_SOCIAL_FOTO: "1"
         run: python scripts/palabra_del_dia.py --telegram --numero "$NUM"
 
       # La misma palabra en la página de Facebook. En su propio paso y no
