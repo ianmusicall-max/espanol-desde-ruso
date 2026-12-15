@@ -814,8 +814,20 @@ input[type=checkbox]{margin-inline-end:.45rem}
    conviven a propósito. Ninguno tapa texto: uno vive en el borde inferior y
    el otro en el margen que la columna de 44rem deja libre. Lo que sigue
    descartado es el Fullscreen, que sí cubre la lección. */
+/* SE VA AL BAJAR (`absolute`) y no se queda clavado (`fixed`).
+
+   La barra de abajo trae su botón de cerrar porque es un formato pensado
+   para ir encima del contenido; éste es un banner normal y no lo lleva, así
+   que fijo se quedaba en la esquina los 30 minutos de la lección sin que el
+   lector pudiera quitárselo. El porqué entero, y por qué no se le pone un
+   botón propio, en CLAUDE.md (2026-12-15).
+
+   `absolute` sin ancestro posicionado se resuelve contra el bloque inicial,
+   anclado al ORIGEN DEL DOCUMENTO: por eso `top` cuenta desde arriba del
+   todo y el anuncio scrollea. El `max-height` en `vh` limita la torre a una
+   pantalla para que no crezca sin fin. */
 @media(min-width:70rem){
-  .lateral{display:block;position:fixed;z-index:5;
+  .lateral{display:block;position:absolute;z-index:5;
     top:calc(var(--alto-cabecera,3.5rem) + 1.2rem);
     left:calc(50% + var(--ancho)/2 + 1.25rem);
     width:min(300px,calc(50vw - var(--ancho)/2 - 2.5rem));
@@ -2469,7 +2481,29 @@ TIPOS_FLOTANTES = ("floorAd", "topAd", "fullscreen")
 PLATAFORMAS_FLOTANTES = ("touch", "desktop")
 
 
-def anuncio_lateral(cfg: dict) -> str:
+# Las clases cuyo contenido SE SALE de la columna de lectura, y por eso no
+# pueden llevar el lateral: la portada ensancha `.envoltorio` a 68rem y el
+# mapa de unidades se centra sobre la VENTANA con `min(60rem,...)`, mientras
+# que el lateral se apoya en que el texto no pasa de `--ancho` (44rem).
+#
+# No es una precaución: medido en Chromium a 1512 px, el anuncio le caía
+# encima por 172 px en la portada y por 108 en el mapa, en los tres idiomas.
+# Lo vio el profesor en la portada; el mapa salió al barrer los demás tipos
+# de página, y nadie lo había reportado.
+#
+# Empujar el lateral más a la derecha NO sirve: en la portada el contenido
+# llega a 1300 px de 1512, así que quedan 212 para un anuncio de 300, y a
+# 1280 no queda nada. Son 6 páginas de 377 las que se quedan sin él, y las
+# 365 lecciones —donde el lector pasa sus 30 minutos— lo conservan.
+ANCHAS = ("portada", "mapa")
+# Se compara la clase ENTERA y no un trozo del atributo: `class="mapa anima"`
+# cuenta y una futura `class="mapamundi"` no, que con un `in` sí contaría.
+ANCHAS_EN_EL_CUERPO = re.compile(
+    r'class="(?:[^"]*\s)?(?:' + "|".join(ANCHAS) + r')(?:\s[^"]*)?"'
+)
+
+
+def anuncio_lateral(cfg: dict, cuerpo: str = "") -> str:
     """El bloque del margen derecho, en escritorio.
 
     Es un Banner normal —contenedor y `renderTo`, como los del texto— y lo
@@ -2480,7 +2514,13 @@ def anuncio_lateral(cfg: dict) -> str:
 
     Quién lo ve y quién no lo decide el CSS (`.lateral`), no esta función:
     por debajo de 70rem no se dibuja, porque ahí no hay margen donde ponerlo
-    y se montaría encima del texto."""
+    y se montaría encima del texto.
+
+    EN QUÉ PÁGINAS NO VA lo decide `cuerpo`: las de `ANCHAS` sacan su
+    contenido de la columna de lectura y ahí el margen derecho no está
+    libre."""
+    if ANCHAS_EN_EL_CUERPO.search(cuerpo):
+        return ""
     trozo = anuncio(cfg, "lateral")
     return f'<aside class="lateral" aria-hidden="true">{trozo}</aside>' if trozo else ""
 
@@ -2864,7 +2904,7 @@ def pagina(cfg, t, idiomas, idioma, titulo, cuerpo, *, descripcion="", pagina_id
 {f'<script>window.CURSO_QUIZ={json.dumps(quiz, ensure_ascii=False)};{QUIZ_JS}</script>' if quiz else ""}
 {f'<script>window.CURSO_HUECOS={json.dumps({"ejercicios": huecos, "t": t["huecos"]}, ensure_ascii=False)};{HUECOS_JS}</script>' if huecos else ""}
 {f'<script>{CASILLA_JS}</script>' if 'hueco-escribir' in cuerpo else ""}
-{anuncio_lateral(cfg) if 'class="anuncio"' in cuerpo else ""}
+{anuncio_lateral(cfg, cuerpo) if 'class="anuncio"' in cuerpo else ""}
 {anuncios_flotantes(cfg) if 'class="anuncio"' in cuerpo else ""}
 </body>
 </html>"""

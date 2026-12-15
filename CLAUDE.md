@@ -2530,10 +2530,10 @@ compiten, se reparten el mapa.
   forma de que la política mienta, y la de aquí presume de no cargar nada de
   terceros cuando está vacía.
 
-**Sigue APAGADO a propósito** (`web/sitio.yaml`, `yandex.bloques` vacío): el
-sitio está en revisión de AdSense y su revisor abre la web en vivo.
-Encontrarse otra red a media revisión es pedir un rechazo. En cuanto llegue el
-veredicto es pegar el identificador en la ranura que se quiera y reconstruir.
+**Estuvo APAGADO hasta el 2026-12-14**, mientras el sitio esperaba el veredicto
+de AdSense: su revisor abre la web en vivo y encontrarse otra red a media
+revisión es pedir un rechazo. El profesor lo encendió igual al mes y medio
+—«AdSense no responde, no me importa ya por ahora»—. Ver la nota de abajo.
 
 **De paso, `TestLaPublicidad._con()` apaga ahora también Yandex**, por la misma
 razón que ya tenía escrita para AdSense: el día que el profesor pegue un
@@ -2548,6 +2548,314 @@ estatus «физлицо» está cerrado a partners nuevos residentes, само�
 hacen residente fiscal ruso aunque no tenga permiso de residencia, y eso toca
 también su AdSense (Google cerró las cuentas de editores rusos en agosto de
 2024).
+
+## Yandex encendido, y los cinco bloques (2026-12-14/15)
+
+El profesor lo pidió al mes y medio de haberlo dejado cableado y apagado:
+**«AdSense no responde, no me importa ya por ahora»**. Y tenía razón en no
+esperar más — ver abajo lo que el correo decía de verdad.
+
+### Los cinco bloques, y dónde cae cada uno
+
+| Bloque | Ranura | Dónde | Quién lo ve |
+|---|---|---|---|
+| `R-A-20290424-1` | `cabecera` | Primer `<h2>`, tras los objetivos del día | Todos |
+| `R-A-20290424-2` | `pie` | Al final del texto | Todos |
+| `R-A-20290424-3` | flotante | Barra fija abajo | Móvil y tablet (`touch`) |
+| `R-A-20290424-5` | flotante | Barra fija abajo | Escritorio (`desktop`) |
+| `R-A-20290424-4` | `lateral` | Margen derecho, fijo | Pantallas ≥ 70rem, **menos la portada y el mapa** |
+
+Cuatro de los cinco van en las mismas **377 páginas** y en ninguna de las 17
+excluidas (privacidad, contacto, test de nivel y los nueve documentos del
+programa). Eso sale gratis: los dos añadidos cuelgan del mismo
+`'class="anuncio"' in cuerpo` que ya decidía si una página lleva publicidad,
+en vez de copiar la lista de exclusiones por segunda vez.
+
+**El lateral va en 371 y no en 377**: ver «El lateral pisaba la portada», más
+abajo.
+
+**`dentro` sigue vacía a propósito**, y es la decisión que más conviene no
+tocar: partiría la lección entre la teoría y los ejercicios, que es el minuto
+en que el alumno está trabajando, y el curso promete 30 minutos seguidos.
+
+### Las tres cosas que lo habrían roto en silencio
+
+- **El Floor Ad son DOS bloques y no uno.** Yandex entrega cada bloque solo a
+  su `platform`, sin decir nada: con el `touch` solo, la computadora no veía
+  ninguna barra y **nada fallaba**. Cubrir las dos pide dos bloques creados en
+  el panel, y por eso `flotantes` es una lista y hay una prueba que exige que
+  no haya dos con la misma plataforma ni con el mismo id.
+- **El corte del lateral es SOLO por ancho.** La primera versión le añadió
+  `(pointer:fine) and (hover:hover)` para excluir el táctil —razonando que
+  sobre un iPad se juntaría con la barra del Floor Ad `touch`— y eso dejaba al
+  iPad apaisado sin lateral, que es **justo el caso que el profesor pidió**.
+  Una prueba exige ahora que el umbral no pase de 1133 px (el iPad mini
+  apaisado) para que no se pierda otra vez.
+- **Los tres valores de un flotante viajan DENTRO de un `<script>`**, donde
+  `html.escape` no protege de nada. Por eso `tipo` y `plataforma` se validan
+  contra listas cerradas (`TIPOS_FLOTANTES`, `PLATAFORMAS_FLOTANTES`) y el id
+  se limpia como el de los otros bloques. Es la misma lección del 2026-10-27.
+
+### Nada de «Automatic ad placement»
+
+El panel lo ofrece por todas partes, recomienda **Overlay** en la pantalla de
+crear un bloque, y su vista previa proponía un **«Полноэкранный»**: un anuncio
+a pantalla completa encima de la lección, antes de que el visitante vea nada.
+Es el mismo diseño engañoso que ya obligó a bajar el banner de cabecera por
+debajo del título (2026-10-26). También dejaría de usar las ranuras que el
+generador coloca a mano. Queda escrito en `web/sitio.yaml`, que es donde
+alguien lo va a volver a encontrar.
+
+**Del Fullscreen se midió el precio antes de descartarlo**, porque el profesor
+lo pidió por su nombre («tal vez cuando abra la página salga un aviso»): con
+0,75 ₽ en dos días, multiplicarlo por cinco sigue siendo nada, y a cambio el
+visitante que todavía no decidió si se queda se encuentra la pantalla tapada.
+El Floor Ad da una viewability parecida —la barra está visible los 30 minutos
+de la lección— sin tapar una palabra.
+
+### Medido en Chromium, no deducido
+
+```
+Mac 1512            lateral 300 px, no pisa la columna ni se sale
+laptop 1280         lateral 248 px, igual
+iPad mini apaisado  1133 px -> 175 px
+iPad apaisado       1180 px -> 198 px
+iPad Pro apaisado   1366 px -> 291 px
+los tres verticales -> oculto
+```
+
+Los anuncios en sí no cargan desde este contenedor (el proxy niega `yandex.ru`
+y `googlesyndication`), así que lo que se mide es la **geometría del
+contenedor**, que es la parte que este repositorio controla. La prueba rehace
+esa cuenta leyendo `--ancho`, el umbral del `@media` y el `width:min(...)` del
+propio CSS, para que alguien que ensanche la columna de lectura se entere aquí
+y no abriendo el sitio.
+
+### Lo que la prueba del veneno enseñó, y es un error mío
+
+`test_un_valor_inventado_no_llega_al_script` afirmaba `assertNotIn("onload",
+salida)`. El saneador había hecho **lo correcto** —`x" onload="alert(1)` sale
+como `xonloadalert1`, sin comillas, espacios ni paréntesis, que es lo único que
+permite inyectar algo— y unas letras sueltas dentro de una cadena JSON son
+inertes. El segundo intento contaba las comillas a mano (8) y también estaba
+mal: son 12. Ahora compara contra una llamada limpia: mismo número de comillas
+y salida idéntica salvo el id saneado. **Una guarda que mide una invariante
+inventada no protege nada y además miente sobre lo que protege.**
+
+### De paso, dos cosas que no son de Yandex
+
+- **`ads.txt` admite las líneas de otras redes** (`ads_txt` en el YAML), cada
+  renglón saneado contra la forma de una línea de verdad y sin repetidas. Aquí
+  el riesgo es distinto al de los demás ajustes: un renglón malo no rompe la
+  página, **invalida el archivo**, y entonces no paga **ninguna** red, en
+  silencio. Se escribió para Ezoic y al final no hizo falta; el archivo
+  publicado no cambió ni un byte, que es lo que la solicitud de AdSense lleva
+  seis semanas mirando.
+- **La verificación de los buscadores** (`verificacion.yandex` /
+  `.google`), solo en las tres portadas y nunca en una lección: una etiqueta de
+  propiedad repetida en 377 páginas no sirve de nada y Yandex solo mira la
+  raíz. El código del profesor (`504bd11486ca5ada`) **está verificado** en
+  Yandex Webmaster desde el 2026-12-14, con rol Owner.
+
+### El sitemap de Yandex no se pudo cargar, y no es nuestro
+
+La herramienta de Sitemap files del panel estaba en **modo solo lectura** por
+una caída suya, con el botón «Add» gris. Pero su propio aviso dice que *«the
+search engine crawler processes Sitemap files as usual»*, y el nuestro ya está
+declarado en el `robots.txt`, que es el mecanismo estándar. O sea que las 394
+páginas se indexan igual: cargarlo a mano solo da la vista en el panel.
+
+### El lateral pisaba la portada, y también el mapa (2026-12-15)
+
+Lo trajo el profesor en cuanto lo vio publicado: **«en la primera página el
+lateral se ve mal y tapa el escritorio»**. Tenía razón, y el defecto era mío de
+una manera concreta: **verifiqué el lateral en una LECCIÓN y no en los demás
+tipos de página**.
+
+Medido en Chromium a 1512 px, el anuncio caía **encima** del contenido:
+
+| Página | Solape | Quién |
+|---|---|---|
+| `index.html` (portada) | **172 px** | el héroe |
+| `kurs.html` (mapa de unidades) | **108 px** | las tarjetas |
+| lecciones, diccionario, «О курсе» | 0 | — |
+
+**El mapa no lo reportó nadie**: salió al barrer los demás tipos de página en
+vez de mirar solo el que el profesor nombró. Son seis páginas, las dos
+familias en los tres idiomas.
+
+**La causa es que esas dos no usan la columna de lectura.** El lateral se
+coloca en `left:calc(50% + var(--ancho)/2 + 1.25rem)`, o sea que da por hecho
+que el texto no pasa de los 44rem. La portada ensancha su envoltorio a
+**68rem** (`:not(...)>.envoltorio{max-width:68rem}`) y el mapa se centra sobre
+la VENTANA con `min(60rem,…)`. Las dos cosas estaban escritas y documentadas
+desde octubre; lo que faltó fue cruzarlas con el anuncio nuevo.
+
+**Empujar el lateral más a la derecha NO sirve, y por eso no se intentó**: en
+la portada el contenido llega a 1300 px de 1512, así que quedan 212 para un
+anuncio de 300, y a 1280 no queda nada.
+
+Así que esas seis no lo llevan (`ANCHAS`, consultada sobre el cuerpo ya
+construido). Las **365 lecciones** —donde el lector pasa sus 30 minutos y
+donde el anuncio vale más— lo conservan, y la portada y el mapa siguen con el
+banner de cabecera, el del pie y la barra inferior.
+
+**La clase se compara ENTERA y no como un trozo del atributo.** La primera
+versión usaba un `in` sobre `class="…"`, y así una clase futura que empezara
+igual —`mapamundi`— se quedaría sin anuncio **y nadie lo notaría**: no salir es
+justamente lo normal en seis páginas. Con eso, `class="mapa anima"` cuenta y
+`class="mapamundi"` no.
+
+**Y la guarda que mira al futuro es la que de verdad importa.** `ANCHAS` es
+una lista escrita a mano, así que el día que alguien ensanche un tercer bloque
+el lateral volvería a caerle encima. `test_toda_clase_mas_ancha_que_la_columna_esta_declarada`
+lee el CSS, busca por las dos formas de salirse —un `.envoltorio` con más
+`max-width` que `--ancho`, y un `left:50%` + `translate:-50%` con un
+`width:min(Nrem,…)` mayor— y exige que lo que encuentre esté declarado.
+Comprobada añadiendo un bloque ancho de mentira: lo caza por su nombre. **Aquí
+no hay navegador, así que esto no se puede medir al construir**; leer el CSS
+es lo más cerca que se llega.
+
+**La cabecera queda fuera del detector a propósito**: es ancha desde el
+2026-10-26 (64rem, porque una barra de navegación no tiene por qué caber en la
+columna de prosa) y el lateral arranca por debajo de ella
+(`top:calc(var(--alto-cabecera) + 1.2rem)`), así que no se tocan. Sin esa
+excepción el detector la acusaba.
+
+**Es la séptima vez que esta suite mira una medida que depende de en qué
+página está algo**, después del conmutador de idioma, las tarjetas del mapa,
+los destinos del probador, las fuentes, los iconos y el enlace de compartir. La
+forma del error es siempre la misma: **una regla correcta para el caso que la
+motivó, aplicada a un caso que nadie miró.**
+
+### «¿Por qué la barra derecha no tiene para cerrar?» (2026-12-15)
+
+Lo preguntó el profesor al verlo publicado, y la pregunta estaba bien hecha.
+
+**La X de la barra de abajo la pone YANDEX, no nosotros.** Floor Ad es un
+formato suyo pensado para ir encima del contenido, así que su propio código
+dibuja el botón de cerrar. El lateral es un **Banner normal** y los banners no
+la llevan, porque no hace falta: viven en la página y el lector los deja atrás
+al bajar.
+
+**Lo que estaba mal es que el nuestro no se iba.** Con `position:fixed` le
+habíamos dado el comportamiento de una capa encima **sin la salida que una
+capa encima tiene**: se quedaba en la esquina los 30 minutos de la lección y
+no había forma de quitárselo. Ahora es `absolute`.
+
+Medido en Chromium a 1512 px:
+
+```
+fixed     arriba top 66 · tras bajar 2.500 px  top 66   (clavado)
+absolute  arriba top 66 · tras bajar 2.500 px  top -2.434  (se fue)
+```
+
+**Por qué `absolute` basta**: sin ningún ancestro posicionado se resuelve
+contra el bloque inicial, que está anclado al ORIGEN DEL DOCUMENTO, así que
+`top` cuenta desde arriba del todo y el anuncio scrollea. Con `fixed` contaba
+desde el borde de la ventana. El `max-height` en `vh` se queda: limita la
+torre a una pantalla para que no crezca sin fin.
+
+**Ponerle una X nuestra se descartó, y conviene saber por qué**: no se puede
+comprobar desde aquí si Yandex lo permite —su documentación está bloqueada por
+el proxy, igual que Google y el Cervantes— e interferir con cómo se sirve un
+anuncio es de las cosas que cuestan la cuenta. El precio del camino elegido es
+visibilidad, que es lo que paga; el beneficio es que el lector no tiene nada
+de lo que querer escapar.
+
+**Y una prueba vieja se puso en rojo con razón, por un comentario mío.** El
+porqué de arriba lo escribí primero DENTRO del CSS, nombrando a Yandex — y el
+CSS va en línea en las 377 páginas, así que
+`test_enciende_el_aviso_de_cookies_y_la_politica` encontró «Yandex» en la
+política de privacidad de un sitio construido **sin** la red. Esa guarda
+existe justamente para que la política no afirme lo que el sitio no carga, y
+tenía razón aunque un comentario no sea una afirmación para el lector.
+
+Se arregló donde estaba el defecto —el comentario del CSS ya no nombra la red
+y el porqué entero vive aquí— y **no aflojando la prueba**, que habría sido
+mirar solo el texto visible. De paso el CSS que viaja en cada página pesa
+quince líneas menos.
+
+### AdSense: diez correos y ningún humano
+
+Se revisó el correo por última vez a pedido del profesor. **No hay ningún
+rechazo**: son **diez correos idénticos** entre el 6 de noviembre y el 11 de
+diciembre, todos la misma plantilla automática («debes hacer algunos ajustes…
+cuando esté actualizada, uno de nuestros especialistas verificará tu sitio»).
+O sea que **nadie miró el curso todavía**: está trabado antes de eso.
+
+Lo comprobado de nuestro lado: `docs/ads.txt` correcto, con el `pub-` correcto,
+versionado, en la raíz, con `.nojekyll` y `CNAME`. **No hay nada que arreglar
+en el código.** El indicador «No encontrado» de `ads.txt` que el profesor
+denunció en el foro se actualiza con semanas de retraso y no bloquea por sí
+solo.
+
+**La hipótesis que queda, y que el 2026-10-27 se descartó demasiado rápido**:
+una retención a nivel de CUENTA, posiblemente del duplicado que la sección de
+YouTube marcaba. Aquella nota dio por sana la parte de webs porque la barra
+lateral mostraba Sitios, Anuncios y Pagos — y eso solo prueba que la cuenta no
+está muerta, no que no esté retenida. Lo que la sostiene: **tres sitios no
+relacionados, trabados a la vez, más de un mes, ninguno llegando a revisión
+humana.** Un problema de sitio no golpea igual a tres sitios distintos.
+
+**Y lo que NO hay que hacer, que el profesor preguntó**: borrar la cuenta y
+crear otra. La política es una cuenta por persona: Google asociaría la nueva a
+la misma identidad y datos de pago, y abrirla después de cerrar una se lee como
+esquivar la restricción. Eso termina en inhabilitación permanente, que es peor
+que el limbo.
+
+### Ezoic: un error mío que costó una hora
+
+Se le propuso al profesor como la alternativa seria a AdSense afirmando que
+**acepta sitios chicos**. No lo verifiqué —el proxy bloquea `ezoic.com`— y lo
+dije igual. **Ezoic pide 250.000 usuarios activos al mes** y rechazó el sitio
+después de recorrer medio panel. El profesor lo dijo con esas palabras: *«no me
+hagas perder el tiempo»*, y tenía razón.
+
+Queda escrito porque la lección vale más que el rato perdido: **un requisito de
+un tercero que no se puede verificar desde aquí se pregunta ANTES de construir
+nada**, no se afirma de memoria. Con Media.net se hizo al revés —una búsqueda
+primero— y apareció que las fuentes se contradicen (sin mínimo / 10k / 50k) y
+que todas coinciden en que espera tráfico anglosajón, que es un desajuste
+estructural para un sitio en ruso.
+
+De Ezoic quedó además, para no volver a recorrerlo: **sus tres integraciones de
+redirección (WordPress, Apache, Nginx) no sirven en GitHub Pages**, que es
+estático, y la de **Cloudflare rompería el HTTPS** —los registros tienen que
+estar en gris, y con el proxy naranja GitHub no emite el certificado (nota del
+2026-10-27)—. La única vía compatible es el `curl` + cron de su propia
+documentación.
+
+### Lo que no es un defecto del sitio
+
+- **«En el Mac y el iPhone solo sale ADS»**: era un bloqueador de anuncios. El
+  profesor lo confirmó abriendo en incógnito, donde salieron cinco anuncios y
+  la banda de cookies. El cargador es el oficial de Yandex, tal como pide su
+  documentación, y **no se va a camuflar**: servir el script desde un
+  subdominio propio para esquivar las listas de bloqueo infringe los términos
+  de la red y arriesga la cuenta.
+- **«¿Solo me saldrá publicidad rusa desde Perú?»**: sí, y es lo correcto.
+  Yandex elige al anunciante por el idioma del CONTENIDO, no por el país del
+  visitante, y este curso está escrito en ruso. El público al que va dirigido
+  —el rusohablante fuera de Rusia— es justamente el que lee y compra en ruso.
+- **La pestaña «Regions» del bloque no trae anunciantes nuevos**: pone un
+  precio MÍNIMO por región, así que si nadie lo paga el hueco se queda vacío.
+  La documentación de Yandex lo avisa. Se deja vacía, con la estrategia en
+  *Maximum revenue*.
+
+### Y lo que de verdad decide los ingresos, dicho con el número delante
+
+Con **0,75 ₽ en dos días**, el formato del banner no es el cuello de botella.
+La publicidad paga por millar: para 100 USD al mes hacen falta del orden de
+30.000 a 100.000 visitas mensuales. Lo que ya está construido y pagado —la
+baraja de **3.001 tarjetas con sus 3.001 voces**— necesita **veinte
+compradores a 5 USD** para lo mismo, y esos salen de un canal de Telegram, no
+de Google. Queda propuesto y sin hacer; el profesor no lo tomó esta vez.
+
+**Un dato que di mal y conviene no repetir**: le dije que el sitio tenía cero
+visitas, citando una nota del 2026-10-30 que tenía mes y medio. Tiene unas
+5.000. **Antes de citar un número de estas notas hay que mirar su fecha**, que
+es exactamente la deriva que este archivo documenta de sí mismo una y otra vez.
 
 ## La portada se toca: la vitrina suena y hay tres preguntas (2026-10-27)
 

@@ -676,8 +676,20 @@ input[type=checkbox]{margin-inline-end:.45rem}
    conviven a propósito. Ninguno tapa texto: uno vive en el borde inferior y
    el otro en el margen que la columna de 44rem deja libre. Lo que sigue
    descartado es el Fullscreen, que sí cubre la lección. */
+/* SE VA AL BAJAR (`absolute`) y no se queda clavado (`fixed`).
+
+   La barra de abajo trae su botón de cerrar porque es un formato pensado
+   para ir encima del contenido; éste es un banner normal y no lo lleva, así
+   que fijo se quedaba en la esquina los 30 minutos de la lección sin que el
+   lector pudiera quitárselo. El porqué entero, y por qué no se le pone un
+   botón propio, en CLAUDE.md (2026-12-15).
+
+   `absolute` sin ancestro posicionado se resuelve contra el bloque inicial,
+   anclado al ORIGEN DEL DOCUMENTO: por eso `top` cuenta desde arriba del
+   todo y el anuncio scrollea. El `max-height` en `vh` limita la torre a una
+   pantalla para que no crezca sin fin. */
 @media(min-width:70rem){
-  .lateral{display:block;position:fixed;z-index:5;
+  .lateral{display:block;position:absolute;z-index:5;
     top:calc(var(--alto-cabecera,3.5rem) + 1.2rem);
     left:calc(50% + var(--ancho)/2 + 1.25rem);
     width:min(300px,calc(50vw - var(--ancho)/2 - 2.5rem));
