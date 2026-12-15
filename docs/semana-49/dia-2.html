@@ -652,6 +652,38 @@ input[type=checkbox]{margin-inline-end:.45rem}
 
 /* ---- anuncios, pie, cookies ---- */
 .anuncio{margin:2rem 0;text-align:center;min-height:1px}
+/* El lateral: el margen de la derecha en escritorio, que hoy está vacío.
+   La columna de lectura son 44rem a propósito —más de ~75 caracteres por
+   línea se lee peor—, así que en una pantalla ancha sobran cientos de
+   píxeles a cada lado y no le quitan sitio a nada.
+
+   NACE OCULTO y solo aparece cuando de verdad cabe: el ancho se calcula
+   contra lo que queda libre (`50vw` menos media columna menos el aire), y
+   por debajo de 70rem no se dibuja. Sin ese corte, en una tableta se
+   montaría encima del texto, que es lo contrario de por qué se eligió este
+   formato.
+
+   FIJO Y NO ESTÁTICO porque eso es lo que paga: queda a la vista los 30
+   minutos que dura la lección en vez de perderse al primer scroll. El
+   `max-height` lo deja por encima de la banda de cookies y del pie. */
+.lateral{display:none}
+/* EL CORTE ES SOLO POR ANCHO, Y ESO INCLUYE AL iPAD APAISADO a propósito
+   (1133 a 1366px): lo pidió el profesor y ahí el margen existe igual que en
+   un portátil.
+
+   Se probó dejarlo fuera con `pointer:fine` —porque en esa pantalla el
+   lateral se junta con el Floor Ad de `touch`— y se descartó: los dos
+   conviven a propósito. Ninguno tapa texto: uno vive en el borde inferior y
+   el otro en el margen que la columna de 44rem deja libre. Lo que sigue
+   descartado es el Fullscreen, que sí cubre la lección. */
+@media(min-width:70rem){
+  .lateral{display:block;position:fixed;z-index:5;
+    top:calc(var(--alto-cabecera,3.5rem) + 1.2rem);
+    left:calc(50% + var(--ancho)/2 + 1.25rem);
+    width:min(300px,calc(50vw - var(--ancho)/2 - 2.5rem));
+    max-height:calc(100vh - var(--alto-cabecera,3.5rem) - 9rem);overflow:hidden}
+  .lateral .anuncio{margin:0}
+}
 .anuncio::before{content:attr(data-etiqueta);display:block;font-family:Onest,ui-sans-serif,system-ui,sans-serif;
   font-size:.64rem;color:var(--tenue);text-transform:uppercase;letter-spacing:.09em;margin-bottom:.3rem}
 footer.sitio{border-top:1px solid var(--linea);padding:1.6rem 0 3rem;
@@ -1377,5 +1409,7 @@ escritura, que es lo que se mide el jueves y el viernes.</p>
   function ancho(c){ c.style.width=Math.max(5.5,(c.value.length+1)*0.62)+'rem' }
   cajas.forEach(function(c){ c.addEventListener('input',function(){ancho(c)}) });
 })();</script>
+<aside class="lateral" aria-hidden="true"><div class="anuncio" data-etiqueta="Ads"><div id="yandex_rtb_R-A-20290424-4"></div><script>window.yaContextCb.push(()=>{Ya.Context.AdvManager.render({"blockId":"R-A-20290424-4","renderTo":"yandex_rtb_R-A-20290424-4"})})</script></div></aside>
+<script>window.yaContextCb.push(()=>{Ya.Context.AdvManager.render({"blockId":"R-A-20290424-3","type":"floorAd","platform":"touch"})})</script><script>window.yaContextCb.push(()=>{Ya.Context.AdvManager.render({"blockId":"R-A-20290424-5","type":"floorAd","platform":"desktop"})})</script>
 </body>
 </html>

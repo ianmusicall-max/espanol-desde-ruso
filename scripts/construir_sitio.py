@@ -790,6 +790,38 @@ input[type=checkbox]{margin-inline-end:.45rem}
 
 /* ---- anuncios, pie, cookies ---- */
 .anuncio{margin:2rem 0;text-align:center;min-height:1px}
+/* El lateral: el margen de la derecha en escritorio, que hoy está vacío.
+   La columna de lectura son 44rem a propósito —más de ~75 caracteres por
+   línea se lee peor—, así que en una pantalla ancha sobran cientos de
+   píxeles a cada lado y no le quitan sitio a nada.
+
+   NACE OCULTO y solo aparece cuando de verdad cabe: el ancho se calcula
+   contra lo que queda libre (`50vw` menos media columna menos el aire), y
+   por debajo de 70rem no se dibuja. Sin ese corte, en una tableta se
+   montaría encima del texto, que es lo contrario de por qué se eligió este
+   formato.
+
+   FIJO Y NO ESTÁTICO porque eso es lo que paga: queda a la vista los 30
+   minutos que dura la lección en vez de perderse al primer scroll. El
+   `max-height` lo deja por encima de la banda de cookies y del pie. */
+.lateral{display:none}
+/* EL CORTE ES SOLO POR ANCHO, Y ESO INCLUYE AL iPAD APAISADO a propósito
+   (1133 a 1366px): lo pidió el profesor y ahí el margen existe igual que en
+   un portátil.
+
+   Se probó dejarlo fuera con `pointer:fine` —porque en esa pantalla el
+   lateral se junta con el Floor Ad de `touch`— y se descartó: los dos
+   conviven a propósito. Ninguno tapa texto: uno vive en el borde inferior y
+   el otro en el margen que la columna de 44rem deja libre. Lo que sigue
+   descartado es el Fullscreen, que sí cubre la lección. */
+@media(min-width:70rem){
+  .lateral{display:block;position:fixed;z-index:5;
+    top:calc(var(--alto-cabecera,3.5rem) + 1.2rem);
+    left:calc(50% + var(--ancho)/2 + 1.25rem);
+    width:min(300px,calc(50vw - var(--ancho)/2 - 2.5rem));
+    max-height:calc(100vh - var(--alto-cabecera,3.5rem) - 9rem);overflow:hidden}
+  .lateral .anuncio{margin:0}
+}
 .anuncio::before{content:attr(data-etiqueta);display:block;font-family:Onest,ui-sans-serif,system-ui,sans-serif;
   font-size:.64rem;color:var(--tenue);text-transform:uppercase;letter-spacing:.09em;margin-bottom:.3rem}
 footer.sitio{border-top:1px solid var(--linea);padding:1.6rem 0 3rem;
@@ -2396,8 +2428,12 @@ def hay_yandex(cfg):
     Se enciende por BLOQUE y no por cuenta, al revés que AdSense: aquí no hay
     un identificador de editor que valga para todo, cada hueco tiene el suyo
     (`R-A-…-1`). Así que basta con que uno esté puesto para que haga falta el
-    cargador y el aviso de cookies."""
-    return any((cfg.get("yandex") or {}).get("bloques", {}).values())
+    cargador y el aviso de cookies.
+
+    Cuenta también los flotantes: un Floor Ad solo también necesita el
+    cargador, y sin él la barra no se dibujaría y nadie se enteraría."""
+    yan = cfg.get("yandex") or {}
+    return bool(any((yan.get("bloques") or {}).values()) or yan.get("flotantes"))
 
 
 def necesita_cookies(cfg):
@@ -2423,6 +2459,78 @@ def _anuncio_yandex(bloque: str) -> str:
             f"<script>window.yaContextCb.push(()=>{{"
             f'Ya.Context.AdvManager.render({{"blockId":"{seguro}","renderTo":"{destino}"}})'
             f"}})</script></div>")
+
+
+# Lo que Yandex acepta en un bloque flotante. Lista cerrada a propósito: el
+# valor se escribe DENTRO de un <script>, donde `html.escape` no protege de
+# nada —una comilla cerraría la llamada— y sale de un YAML que edita una
+# persona a mano. Un tipo que Yandex no conozca no dibuja nada y no avisa.
+TIPOS_FLOTANTES = ("floorAd", "topAd", "fullscreen")
+PLATAFORMAS_FLOTANTES = ("touch", "desktop")
+
+
+def anuncio_lateral(cfg: dict) -> str:
+    """El bloque del margen derecho, en escritorio.
+
+    Es un Banner normal —contenedor y `renderTo`, como los del texto— y lo
+    único propio es dónde se coloca: fuera de la columna de lectura, en el
+    espacio que hoy está vacío. Por eso no va en el cuerpo de la página sino
+    aquí, envuelto en su `<aside>`: metido en el flujo del texto empujaría la
+    lección hacia abajo, que es justo lo que no se quiere.
+
+    Quién lo ve y quién no lo decide el CSS (`.lateral`), no esta función:
+    por debajo de 70rem no se dibuja, porque ahí no hay margen donde ponerlo
+    y se montaría encima del texto."""
+    trozo = anuncio(cfg, "lateral")
+    return f'<aside class="lateral" aria-hidden="true">{trozo}</aside>' if trozo else ""
+
+
+def anuncios_flotantes(cfg: dict) -> str:
+    """Los bloques que se posicionan solos sobre la página (Floor Ad y
+    compañía), en vez de ocupar un hueco del contenido.
+
+    POR QUÉ NO SON UNA RANURA MÁS: `cabecera`, `dentro` y `pie` son lugares
+    del texto y cada uno lleva su `<div>` con un `renderTo` que apunta a él.
+    Un Floor Ad no tiene dónde ir: es una capa fija al borde de la pantalla,
+    así que su llamada no lleva `renderTo` sino `type` y `platform`, y Yandex
+    la coloca. Meterlo en `bloques` habría hecho que se dibujara un contenedor
+    vacío en mitad de la lección.
+
+    CADA BLOQUE DECLARA SU PLATAFORMA, y esto no es un detalle: `touch` es
+    solo móvil y `desktop` solo escritorio. Un bloque de `touch` en un
+    escritorio no sale, sin error y sin aviso, así que para cubrir los dos
+    hacen falta DOS bloques creados en el panel, uno por plataforma.
+
+    CONVIVE CON EL LATERAL a propósito (decisión del profesor, 2026-12-15).
+    En escritorio y en iPad apaisado salen los dos: la barra abajo y el
+    rascacielos al costado, más los dos banners del texto. Son cuatro, y se
+    aceptan porque ninguno tapa una palabra —uno vive en el borde inferior y
+    el otro en el margen que la columna de 44rem deja libre—. Lo que sigue
+    descartado es el Fullscreen, que sí cubre la lección.
+
+    Quién ve cuál lo decide Yandex por su cuenta: un bloque `touch` no se
+    sirve en un escritorio y uno `desktop` no se sirve en un teléfono, así
+    que los dos pueden convivir en la misma página sin pisarse.
+
+    Los tres valores se comprueban contra una lista cerrada: van dentro de un
+    `<script>` y ante cualquier duda no se escribe la llamada. Un flotante que
+    falta se nota menos que un `<head>` roto, pero las dos cosas se arreglan
+    igual de rápido y solo una se puede explotar."""
+    partes = []
+    for bloque in ((cfg.get("yandex") or {}).get("flotantes") or []):
+        if not isinstance(bloque, dict):
+            continue
+        ident = re.sub(r"[^A-Za-z0-9_-]", "", str(bloque.get("id") or ""))
+        tipo = str(bloque.get("tipo") or "")
+        plataforma = str(bloque.get("plataforma") or "")
+        if not ident or tipo not in TIPOS_FLOTANTES or plataforma not in PLATAFORMAS_FLOTANTES:
+            continue
+        partes.append(
+            f"<script>window.yaContextCb.push(()=>{{"
+            f'Ya.Context.AdvManager.render({{"blockId":"{ident}",'
+            f'"type":"{tipo}","platform":"{plataforma}"}})'
+            f"}})</script>")
+    return "".join(partes)
 
 
 def anuncio(cfg: dict, ranura: str) -> str:
@@ -2756,6 +2864,8 @@ def pagina(cfg, t, idiomas, idioma, titulo, cuerpo, *, descripcion="", pagina_id
 {f'<script>window.CURSO_QUIZ={json.dumps(quiz, ensure_ascii=False)};{QUIZ_JS}</script>' if quiz else ""}
 {f'<script>window.CURSO_HUECOS={json.dumps({"ejercicios": huecos, "t": t["huecos"]}, ensure_ascii=False)};{HUECOS_JS}</script>' if huecos else ""}
 {f'<script>{CASILLA_JS}</script>' if 'hueco-escribir' in cuerpo else ""}
+{anuncio_lateral(cfg) if 'class="anuncio"' in cuerpo else ""}
+{anuncios_flotantes(cfg) if 'class="anuncio"' in cuerpo else ""}
 </body>
 </html>"""
 
@@ -5038,20 +5148,51 @@ def construir_programa(cfg, t, idiomas, destino) -> None:
                 encoding="utf-8")
 
 
+# Una línea de ads.txt: dominio, identificador, DIRECT o RESELLER, y a veces
+# el id de la autoridad certificadora. Lo que no case con esto no se escribe.
+LINEA_ADS_TXT = re.compile(r"^[A-Za-z0-9.\-]+,\s*[A-Za-z0-9_.\-]+,\s*(DIRECT|RESELLER)(,\s*[A-Za-z0-9_.\-]+)?$", re.I)
+
+
+def lineas_de_ads_txt(cfg) -> list:
+    """Las líneas del ads.txt: la de AdSense más las de las otras redes.
+
+    Cada red que revenda tu inventario necesita la suya o no te paga, y
+    conviven en el mismo archivo: no es «una red, un ads.txt». Las de más
+    van en `ads_txt` del YAML, tal cual las entrega la red —Ezoic da una
+    lista larga, de decenas de renglones—.
+
+    SE SANEA CADA LÍNEA, por lo mismo que el identificador de Yandex: sale de
+    un fichero que edita una persona a mano y acá un renglón inventado no
+    rompe la página, hace algo peor —deja el archivo inválido y entonces NO
+    TE PAGA NINGUNA red, en silencio—. Lo que no tenga la forma de una línea
+    de ads.txt se descarta.
+
+    Y SIN REPETIR: la misma línea dos veces no suma nada y algunos
+    validadores la marcan."""
+    lineas = []
+    cliente = (cfg.get("adsense") or {}).get("cliente") or ""
+    numero = cliente.replace("ca-pub-", "").strip()
+    if numero:
+        lineas.append(f"google.com, pub-{numero}, DIRECT, f08c47fec0942fa0")
+    for cruda in (cfg.get("ads_txt") or []):
+        linea = " ".join(str(cruda).split())
+        if LINEA_ADS_TXT.match(linea) and linea not in lineas:
+            lineas.append(linea)
+    return lineas
+
+
 def construir_ads_txt(cfg, destino) -> None:
-    """ads.txt, que AdSense exige para pagar el inventario del sitio.
+    """ads.txt, que las redes exigen para pagar el inventario del sitio.
 
     Tiene que estar en la RAÍZ del dominio: google.com/ads.txt, no
     google.com/algo/ads.txt. Por eso en GitHub Pages solo sirve con dominio
     propio: en ianmusicall-max.github.io/espanol-desde-ruso/ este archivo cae en
-    /espanol-desde-ruso/ads.txt, donde AdSense no lo mira nunca. Sin cliente no
-    se escribe: un ads.txt vacío es peor que ninguno."""
-    cliente = (cfg.get("adsense") or {}).get("cliente") or ""
-    numero = cliente.replace("ca-pub-", "").strip()
-    if not numero:
+    /espanol-desde-ruso/ads.txt, donde nadie lo mira nunca. Sin ninguna línea
+    no se escribe: un ads.txt vacío es peor que ninguno."""
+    lineas = lineas_de_ads_txt(cfg)
+    if not lineas:
         return
-    destino.joinpath("ads.txt").write_text(
-        f"google.com, pub-{numero}, DIRECT, f08c47fec0942fa0\n", encoding="utf-8")
+    destino.joinpath("ads.txt").write_text("\n".join(lineas) + "\n", encoding="utf-8")
 
 
 def construir_cname(cfg, destino) -> None:

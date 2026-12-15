@@ -3814,6 +3814,209 @@ class TestLaClaveDeLosEjercicios(unittest.TestCase):
         self.assertIn(f'data-ocultar="{html.escape(L["clave_ocultar"])}"', p)
 
 
+class TestElAnuncioLateral(unittest.TestCase):
+    """El bloque del margen derecho, en escritorio.
+
+    Vive fuera de la columna de lectura, así que lo que se vigila es que no
+    se meta dentro: ni en el flujo del texto (empujaría la lección) ni
+    encima de él en una pantalla donde no quepa."""
+
+    BLOQUE = "R-A-20290424-4"
+
+    def _con(self, lateral):
+        cfg = copy.deepcopy(construir_sitio.cargar_config())
+        cfg["adsense"] = {"cliente": "", "bloques": {}}
+        cfg["analitica"] = {"google": ""}
+        cfg["yandex"] = {"bloques": {"pie": "R-A-x", "lateral": lateral}, "flotantes": []}
+        destino = pathlib.Path(tempfile.mkdtemp())
+        construir_sitio.construir(destino, cfg, construir_sitio.cargar_textos())
+        return destino
+
+    def test_va_fuera_del_cuerpo_y_solo_donde_hay_anuncios(self):
+        destino = self._con(self.BLOQUE)
+        leccion = (destino / "semana-01" / "dia-1.html").read_text(encoding="utf-8")
+        self.assertIn(f'<aside class="lateral" aria-hidden="true">', leccion)
+        self.assertIn(self.BLOQUE, leccion)
+        # Fuera de <main>: dentro empujaría la lección hacia abajo.
+        self.assertGreater(leccion.index('class="lateral"'), leccion.index("</main>"))
+        for limpia in ("privacy.html", "kontakt.html"):
+            self.assertNotIn(self.BLOQUE, (destino / limpia).read_text(encoding="utf-8"), limpia)
+
+    def test_sin_bloque_no_queda_un_aside_vacio(self):
+        leccion = (self._con("") / "semana-01" / "dia-1.html").read_text(encoding="utf-8")
+        self.assertNotIn('class="lateral"', leccion)
+
+    def test_nace_oculto_y_el_corte_deja_sitio_de_verdad(self):
+        """La cuenta que decide si el lateral se monta encima del texto.
+
+        Por debajo del corte no se dibuja; justo en el corte tiene que quedar
+        un ancho utilizable. Si alguien baja el umbral o ensancha la columna
+        sin mirar, el anuncio se comería el margen y después la lección — y
+        eso no se ve hasta abrirlo en una pantalla de ese tamaño."""
+        css = construir_sitio.CSS
+        self.assertIn(".lateral{display:none}", css,
+                      "tiene que nacer oculto: sin el corte se dibuja en el móvil")
+        ancho = float(re.search(r"--ancho:(\d+(?:\.\d+)?)rem", css).group(1))
+        corte = float(re.search(r"@media\(min-width:(\d+(?:\.\d+)?)rem\)[^{]*\{\s*\.lateral\{display:block",
+                                css).group(1))
+        aire = float(re.search(r"width:min\(300px,calc\(50vw - var\(--ancho\)/2 - (\d+(?:\.\d+)?)rem\)\)",
+                               css).group(1))
+        libre = (corte / 2 - ancho / 2 - aire) * 16   # px disponibles en el corte
+        self.assertGreaterEqual(libre, 160,
+                                f"en el corte quedan {libre:.0f}px: no entra ni un rascacielos")
+
+    def test_el_corte_es_solo_por_ancho_para_que_entre_el_ipad(self):
+        """El iPad apaisado (1133 a 1366px) tiene que ver el lateral: lo pidió
+        el profesor y ahí el margen existe igual que en un portátil.
+
+        Se probó con `pointer:fine` para dejarlo fuera —porque ahí se junta
+        con el Floor Ad de `touch`— y se descartó: los dos conviven a
+        propósito, ninguno tapa texto. Esta prueba está para que el corte no
+        vuelva a estrecharse sin que esa decisión se relea."""
+        regla = re.search(r"@media([^{]*)\{\s*\.lateral\{display:block", construir_sitio.CSS).group(1)
+        self.assertNotIn("pointer", regla, "el iPad apaisado tiene que entrar")
+        corte = float(re.search(r"min-width:(\d+(?:\.\d+)?)rem", regla).group(1))
+        self.assertLessEqual(corte * 16, 1133, "el iPad mini apaisado mide 1133px")
+
+
+class TestElAnuncioFlotante(unittest.TestCase):
+    """El Floor Ad: la barra fija al borde de la pantalla.
+
+    No es una ranura del texto, así que lo que se vigila es distinto: que la
+    llamada lleve `type` y `platform` y NO un contenedor, que aparezca solo
+    donde ya hay anuncios, y que un valor inventado en el YAML no acabe
+    dentro de un `<script>`."""
+
+    BLOQUE = "R-A-20290424-3"
+
+    def _con(self, flotantes, bloques=None):
+        cfg = copy.deepcopy(construir_sitio.cargar_config())
+        cfg["adsense"] = {"cliente": "", "bloques": {}}
+        cfg["analitica"] = {"google": ""}
+        cfg["yandex"] = {"bloques": bloques or {}, "flotantes": flotantes}
+        destino = pathlib.Path(tempfile.mkdtemp())
+        construir_sitio.construir(destino, cfg, construir_sitio.cargar_textos())
+        return destino
+
+    def _flotante(self, **cambios):
+        base = {"id": self.BLOQUE, "tipo": "floorAd", "plataforma": "touch"}
+        base.update(cambios)
+        return [base]
+
+    def test_la_llamada_lleva_tipo_y_plataforma_y_no_contenedor(self):
+        """Un Floor Ad se posiciona solo: con `renderTo` Yandex lo metería en
+        un hueco del texto, y un `<div>` vacío dejaría un agujero."""
+        p = (self._con(self._flotante(), {"pie": "R-A-20290424-2"})
+             / "semana-01" / "dia-1.html").read_text(encoding="utf-8")
+        self.assertIn(f'"blockId":"{self.BLOQUE}","type":"floorAd","platform":"touch"', p)
+        self.assertNotIn(f"yandex_rtb_{self.BLOQUE}", p)
+
+    def test_sale_donde_hay_anuncios_y_no_donde_no(self):
+        """La privacidad, el contacto y los documentos del programa no llevan
+        publicidad; una barra fija encima sería publicidad igual."""
+        destino = self._con(self._flotante(), {"pie": "R-A-20290424-2"})
+        self.assertIn(self.BLOQUE, (destino / "semana-01" / "dia-1.html").read_text(encoding="utf-8"))
+        for limpia in ("privacy.html", "kontakt.html", "test.html"):
+            self.assertNotIn(self.BLOQUE, (destino / limpia).read_text(encoding="utf-8"), limpia)
+
+    def test_un_flotante_solo_tambien_trae_el_cargador(self):
+        """Sin `context.js` la barra no se dibuja, y no avisa."""
+        p = (self._con(self._flotante()) / "semana-01" / "dia-1.html").read_text(encoding="utf-8")
+        self.assertIn("ads/system/context.js", p)
+        self.assertEqual(p.count("ads/system/context.js"), 1)
+
+    def test_un_valor_inventado_no_llega_al_script(self):
+        """Va dentro de un `<script>`, donde html.escape no protege: una
+        comilla cerraría la llamada. Ante la duda no se escribe nada."""
+        cfg = copy.deepcopy(construir_sitio.cargar_config())
+        for malo in (self._flotante(tipo="popup"),
+                     self._flotante(plataforma="tv"),
+                     self._flotante(id=""),
+                     ["no soy un diccionario"],
+                     []):
+            cfg["yandex"] = {"bloques": {}, "flotantes": malo}
+            self.assertEqual(construir_sitio.anuncios_flotantes(cfg), "", repr(malo))
+        # Lo que importa no es que desaparezcan ciertas palabras —las letras
+        # sueltas dentro de una cadena JSON son inertes— sino que no se pueda
+        # SALIR de la cadena: sin comillas, espacios ni paréntesis no hay
+        # forma de cerrar el valor y escribir código detrás.
+        cfg["yandex"] = {"bloques": {}, "flotantes": self._flotante(id='x" onload="alert(1)')}
+        salida = construir_sitio.anuncios_flotantes(cfg)
+        cfg["yandex"] = {"bloques": {}, "flotantes": self._flotante(id="limpio")}
+        limpia = construir_sitio.anuncios_flotantes(cfg)
+        self.assertIn('"blockId":"xonloadalert1"', salida)
+        self.assertEqual(salida.count('"'), limpia.count('"'),
+                         "el veneno no puede añadir ni una comilla")
+        self.assertEqual(salida.replace("xonloadalert1", "limpio"), limpia,
+                         "la llamada tiene que quedar idéntica salvo el id saneado")
+
+    def test_no_hay_dos_bloques_para_la_misma_plataforma(self):
+        """`touch` no sale en escritorio y `desktop` no sale en móvil, así que
+        los dos conviven sin pisarse — pero DOS de la misma plataforma sí se
+        pisarían, y serían dos barras al mismo borde de la pantalla.
+
+        Cada plataforma necesita su propio bloque creado en el panel: el id
+        es lo que Yandex mira, no el `platform` que le mandemos."""
+        flotantes = (construir_sitio.cargar_config().get("yandex") or {}).get("flotantes") or []
+        plataformas = [f["plataforma"] for f in flotantes]
+        self.assertEqual(len(plataformas), len(set(plataformas)), plataformas)
+        self.assertEqual(len({f["id"] for f in flotantes}), len(flotantes),
+                         "el mismo id en dos plataformas no es una colocación válida")
+
+
+class TestElAdsTxt(unittest.TestCase):
+    """Las líneas con las que cada red cobra el inventario del sitio.
+
+    Lo que se vigila es que un renglón mal escrito no se publique: acá un
+    error no rompe la página —hace algo peor, deja el archivo inválido y
+    entonces NO PAGA NINGUNA red, en silencio—."""
+
+    def _cfg(self, **cambios):
+        cfg = copy.deepcopy(construir_sitio.cargar_config())
+        cfg.update(cambios)
+        return cfg
+
+    def test_sin_nada_no_se_escribe_el_archivo(self):
+        """Un ads.txt vacío es peor que ninguno."""
+        destino = pathlib.Path(tempfile.mkdtemp())
+        construir_sitio.construir_ads_txt(
+            self._cfg(adsense={"cliente": "", "bloques": {}}, ads_txt=[]), destino)
+        self.assertFalse((destino / "ads.txt").exists())
+
+    def test_las_lineas_de_otra_red_se_suman_a_la_de_adsense(self):
+        """Conviven en el mismo archivo: no es «una red, un ads.txt»."""
+        lineas = construir_sitio.lineas_de_ads_txt(self._cfg(
+            adsense={"cliente": "ca-pub-123", "bloques": {}},
+            ads_txt=["ezoic.com, 99999, DIRECT, 8a85b64e4e6b0e67"]))
+        self.assertEqual(lineas, ["google.com, pub-123, DIRECT, f08c47fec0942fa0",
+                                  "ezoic.com, 99999, DIRECT, 8a85b64e4e6b0e67"])
+
+    def test_una_linea_rota_no_llega_al_archivo(self):
+        """Sale de un fichero que edita una persona a mano. Lo que no tenga la
+        forma de una línea de ads.txt se descarta; las buenas siguen."""
+        malas = ["basura sin comas", "ezoic.com, 1", "ezoic.com, 1, QUIZAS",
+                 "<script>alert(1)</script>", ""]
+        lineas = construir_sitio.lineas_de_ads_txt(self._cfg(
+            adsense={"cliente": "", "bloques": {}},
+            ads_txt=malas + ["ezoic.com, 77, RESELLER, abc123"]))
+        self.assertEqual(lineas, ["ezoic.com, 77, RESELLER, abc123"])
+
+    def test_no_se_repite_una_linea(self):
+        lineas = construir_sitio.lineas_de_ads_txt(self._cfg(
+            adsense={"cliente": "ca-pub-123", "bloques": {}},
+            ads_txt=["google.com, pub-123, DIRECT, f08c47fec0942fa0",
+                     "ezoic.com, 5, DIRECT", "ezoic.com, 5, DIRECT"]))
+        self.assertEqual(lineas, ["google.com, pub-123, DIRECT, f08c47fec0942fa0",
+                                  "ezoic.com, 5, DIRECT"])
+
+    def test_el_archivo_publicado_hoy_sigue_igual(self):
+        """Con `ads_txt` vacío —como está hoy— el archivo no cambia ni un byte
+        respecto de lo que AdSense ya tiene rastreado."""
+        self.assertEqual(
+            (RAIZ / "docs" / "ads.txt").read_text(encoding="utf-8"),
+            "google.com, pub-6339208855562328, DIRECT, f08c47fec0942fa0\n")
+
+
 class TestLaVerificacionDeLosBuscadores(unittest.TestCase):
     """La etiqueta con la que Yandex Webmaster y Search Console comprueban que
     el sitio es tuyo.

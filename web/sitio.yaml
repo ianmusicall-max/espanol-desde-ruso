@@ -100,6 +100,48 @@ yandex:
     cabecera: "R-A-20290424-1"   # el bloque de arriba, debajo del título
     dentro: ""         # entre la teoría y los ejercicios — vacía a propósito
     pie: "R-A-20290424-2"        # al final del texto
+    lateral: "R-A-20290424-4"    # el margen derecho, solo en escritorio
+  # Los que se posicionan SOLOS sobre la página, en vez de ocupar un hueco
+  # del texto. No son una ranura más: un Floor Ad es una capa fija al borde
+  # de la pantalla, así que su llamada no lleva `renderTo` y no se le dibuja
+  # ningún contenedor.
+  #
+  # Se eligió Floor Ad sobre Fullscreen el 2026-12-15, con los números
+  # delante: la barra de abajo está visible los 30 minutos que dura la
+  # lección —viewability alta, que es lo que Yandex paga— y no tapa el texto.
+  # El Fullscreen paga más por impresión pero recibe al visitante nuevo con
+  # la pantalla tapada antes de ver el curso, que es justo al que todavía no
+  # decidió si se queda.
+  #
+  # CADA BLOQUE ES DE UNA PLATAFORMA: `touch` es solo móvil y `desktop` solo
+  # escritorio. Un bloque de `touch` abierto en un escritorio no sale, sin
+  # error y sin aviso, así que para cubrir los dos hacen falta DOS bloques
+  # creados en el panel, uno por plataforma. Están los dos.
+  #
+  # Y CONVIVEN CON EL LATERAL, decisión del profesor: en escritorio salen la
+  # barra de abajo y el rascacielos del costado, más los dos banners del
+  # texto. Son cuatro, y se aceptan porque ninguno tapa una palabra. Lo que
+  # sigue descartado es el Fullscreen, que sí cubre la lección.
+  flotantes:
+    - id: "R-A-20290424-3"       # «Barra inferior», 2026-12-15
+      tipo: "floorAd"
+      plataforma: "touch"
+    - id: "R-A-20290424-5"       # «Barra inferior escritorio», 2026-12-15
+      tipo: "floorAd"
+      plataforma: "desktop"
+
+# Líneas de más para el `ads.txt`, aparte de la de AdSense, que se escribe
+# sola a partir de `adsense.cliente`. Vacío = solo esa.
+#
+# Cada red que revenda tu inventario necesita la suya o no te paga, y conviven
+# en el mismo archivo: no es «una red, un ads.txt». Van tal cual las entrega
+# la red; Ezoic, por ejemplo, da una lista de decenas de renglones.
+#
+# Se sanean: lo que no tenga la forma de una línea de ads.txt se descarta, y
+# los repetidos también. Un renglón inventado no rompe la página — hace algo
+# peor: deja el archivo inválido y entonces NO TE PAGA NINGUNA red, en
+# silencio.
+ads_txt: []
 
 # Verificación de propiedad ante los buscadores. Cada uno da una cadena y la
 # busca en una etiqueta <meta> de la PORTADA; vacío = no se escribe nada.
