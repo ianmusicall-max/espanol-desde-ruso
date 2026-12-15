@@ -3823,11 +3823,84 @@ class TestElAnuncioLateral(unittest.TestCase):
 
     BLOQUE = "R-A-20290424-4"
 
-    def _con(self, lateral):
+    def test_no_va_en_las_paginas_que_se_salen_de_la_columna(self):
+        """La portada y el mapa de unidades no lo llevan.
+
+        Medido en Chromium a 1512 px antes de arreglarlo: el anuncio caía
+        ENCIMA del contenido por 172 px en la portada y por 108 en el mapa,
+        en los tres idiomas. El profesor lo vio en la portada; el mapa salió
+        al barrer los demás tipos de página y nadie lo había reportado."""
+        cfg = self._cfg(self.BLOQUE)
+        for clase in construir_sitio.ANCHAS:
+            with self.subTest(clase=clase):
+                self.assertEqual(
+                    "", construir_sitio.anuncio_lateral(cfg, f'<div class="{clase}">x</div>'),
+                    f"una página con class={clase} no puede llevar el lateral")
+        self.assertIn(
+            self.BLOQUE, construir_sitio.anuncio_lateral(cfg, "<p>una lección normal</p>"),
+            "una página de columna normal sí lo lleva")
+
+    def test_la_clase_se_compara_entera(self):
+        """`class="mapa anima"` cuenta y `class="mapamundi"` no.
+
+        Con un `in` a secas, una clase futura que EMPIECE por una de éstas
+        se quedaría sin anuncio y nadie lo notaría: el lateral no sale, y no
+        salir es justamente lo normal en 6 de las 377 páginas."""
+        cfg = self._cfg(self.BLOQUE)
+        for cuerpo, lo_lleva in [('<div class="mapa anima">x</div>', False),
+                                 ('<div class="anima mapa">x</div>', False),
+                                 ('<div class="mapamundi">x</div>', True),
+                                 ('<div class="portadas">x</div>', True)]:
+            with self.subTest(cuerpo=cuerpo):
+                hay = bool(construir_sitio.anuncio_lateral(cfg, cuerpo))
+                self.assertEqual(lo_lleva, hay)
+
+    def test_toda_clase_mas_ancha_que_la_columna_esta_declarada(self):
+        """La guarda que mira al futuro, y la que de verdad importa.
+
+        `ANCHAS` es una lista escrita a mano, así que el día que alguien
+        ensanche un tercer bloque el lateral volvería a caerle encima. Esto
+        lee el CSS, busca lo que se sale de `--ancho` y exige que esté
+        declarado. No se puede medir al construir: aquí no hay navegador."""
+        css = construir_sitio.CSS
+        ancho = float(re.search(r"--ancho:\s*([\d.]+)rem", css).group(1))
+        culpables = set()
+        # (a) lo que ensancha el envoltorio de la pagina
+        for m in re.finditer(r"(\w*)\.([a-z-]+)\)?\s*>?\s*\.envoltorio\{([^{}]*)\}", css):
+            # La CABECERA es ancha a proposito desde el 2026-10-26 y el lateral
+            # arranca por debajo de ella (`top:calc(--alto-cabecera + 1.2rem)`),
+            # asi que no se tocan. Lo que importa es el cuerpo de la pagina.
+            if m.group(1) == "header":
+                continue
+            mx = re.search(r"max-width:\s*([\d.]+)rem", m.group(3))
+            if mx and float(mx.group(1)) > ancho:
+                culpables.add(m.group(2))
+        # (b) lo que se centra sobre la VENTANA y no sobre su padre
+        for m in re.finditer(r"([^{}]+)\{([^{}]*)\}", css):
+            cuerpo = m.group(2)
+            if "left:50%" in cuerpo and "translate:-50%" in cuerpo \
+                    and "position:fixed" not in cuerpo:
+                mx = re.search(r"width:min\(([\d.]+)rem", cuerpo)
+                if mx and float(mx.group(1)) > ancho:
+                    for sel in m.group(1).split(","):
+                        hoja = sel.strip().split()[-1]
+                        if hoja.startswith("."):
+                            culpables.add(hoja.lstrip(".").split(":")[0])
+        self.assertTrue(culpables, "la búsqueda no encontró nada: el patrón se quedó viejo")
+        self.assertLessEqual(
+            culpables, set(construir_sitio.ANCHAS),
+            f"estas clases se salen de la columna de {ancho}rem y no están en ANCHAS: "
+            f"{sorted(culpables - set(construir_sitio.ANCHAS))}. El lateral les caería encima.")
+
+    def _cfg(self, lateral):
         cfg = copy.deepcopy(construir_sitio.cargar_config())
         cfg["adsense"] = {"cliente": "", "bloques": {}}
         cfg["analitica"] = {"google": ""}
         cfg["yandex"] = {"bloques": {"pie": "R-A-x", "lateral": lateral}, "flotantes": []}
+        return cfg
+
+    def _con(self, lateral):
+        cfg = self._cfg(lateral)
         destino = pathlib.Path(tempfile.mkdtemp())
         construir_sitio.construir(destino, cfg, construir_sitio.cargar_textos())
         return destino
