@@ -2728,6 +2728,41 @@ los destinos del probador, las fuentes, los iconos y el enlace de compartir. La
 forma del error es siempre la misma: **una regla correcta para el caso que la
 motivó, aplicada a un caso que nadie miró.**
 
+### «¿Por qué la barra derecha no tiene para cerrar?» (2026-12-15)
+
+Lo preguntó el profesor al verlo publicado, y la pregunta estaba bien hecha.
+
+**La X de la barra de abajo la pone YANDEX, no nosotros.** Floor Ad es un
+formato suyo pensado para ir encima del contenido, así que su propio código
+dibuja el botón de cerrar. El lateral es un **Banner normal** y los banners no
+la llevan, porque no hace falta: viven en la página y el lector los deja atrás
+al bajar.
+
+**Lo que estaba mal es que el nuestro no se iba.** Con `position:fixed` le
+habíamos dado el comportamiento de una capa encima **sin la salida que una
+capa encima tiene**: se quedaba en la esquina los 30 minutos de la lección y
+no había forma de quitárselo. Ahora es `absolute`.
+
+Medido en Chromium a 1512 px:
+
+```
+fixed     arriba top 66 · tras bajar 2.500 px  top 66   (clavado)
+absolute  arriba top 66 · tras bajar 2.500 px  top -2.434  (se fue)
+```
+
+**Por qué `absolute` basta**: sin ningún ancestro posicionado se resuelve
+contra el bloque inicial, que está anclado al ORIGEN DEL DOCUMENTO, así que
+`top` cuenta desde arriba del todo y el anuncio scrollea. Con `fixed` contaba
+desde el borde de la ventana. El `max-height` en `vh` se queda: limita la
+torre a una pantalla para que no crezca sin fin.
+
+**Ponerle una X nuestra se descartó, y conviene saber por qué**: no se puede
+comprobar desde aquí si Yandex lo permite —su documentación está bloqueada por
+el proxy, igual que Google y el Cervantes— e interferir con cómo se sirve un
+anuncio es de las cosas que cuestan la cuenta. El precio del camino elegido es
+visibilidad, que es lo que paga; el beneficio es que el lector no tiene nada
+de lo que querer escapar.
+
 ### AdSense: diez correos y ningún humano
 
 Se revisó el correo por última vez a pedido del profesor. **No hay ningún

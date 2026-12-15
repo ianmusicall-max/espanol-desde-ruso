@@ -3840,6 +3840,25 @@ class TestElAnuncioLateral(unittest.TestCase):
             self.BLOQUE, construir_sitio.anuncio_lateral(cfg, "<p>una lección normal</p>"),
             "una página de columna normal sí lo lleva")
 
+    def test_se_va_al_bajar_y_no_se_queda_clavado(self):
+        """`absolute` y no `fixed`, para que el lector lo deje atrás.
+
+        Lo preguntó el profesor: «¿por qué la barra derecha no tiene para
+        cerrar?». La X de la barra de abajo la pone Yandex, porque Floor Ad
+        es un formato suyo para ir encima del contenido; un Banner no la
+        lleva porque se va solo al bajar. Estando `fixed` le habíamos dado
+        el comportamiento de una capa encima SIN su salida.
+
+        Medido en Chromium a 1512 px: con `fixed` seguía en `top:66` tras
+        bajar 2.500 px; con `absolute` pasa a -2.434 y desaparece."""
+        css = construir_sitio.CSS
+        regla = re.search(r"\.lateral\{display:block;([^}]*)\}", css)
+        self.assertIsNotNone(regla, "no se encontró la regla del lateral en escritorio")
+        self.assertIn("position:absolute", regla.group(1))
+        self.assertNotIn(
+            "position:fixed", regla.group(1),
+            "clavado en la esquina y sin X, el lector no puede quitárselo en toda la lección")
+
     def test_la_clase_se_compara_entera(self):
         """`class="mapa anima"` cuenta y `class="mapamundi"` no.
 

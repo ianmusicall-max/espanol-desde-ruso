@@ -814,8 +814,32 @@ input[type=checkbox]{margin-inline-end:.45rem}
    conviven a propósito. Ninguno tapa texto: uno vive en el borde inferior y
    el otro en el margen que la columna de 44rem deja libre. Lo que sigue
    descartado es el Fullscreen, que sí cubre la lección. */
+/* SE VA AL BAJAR, y no se queda clavado en la esquina (2026-12-15).
+
+   Lo preguntó el profesor: «¿por qué la barra derecha no tiene para
+   cerrar?». La X de la barra de abajo la pone YANDEX, porque Floor Ad es un
+   formato suyo pensado para ir encima del contenido. El lateral es un Banner
+   normal y los banners no la llevan: viven en la página y el lector los deja
+   atrás al bajar.
+
+   Estando `fixed` le habíamos dado el comportamiento de una capa encima SIN
+   la salida que una capa encima tiene: se quedaba en la esquina los 30
+   minutos de la lección y no había forma de quitárselo. Ahora es `absolute`,
+   así que se coloca una vez al principio del texto y se va con el scroll,
+   como cualquier banner.
+
+   PONERLE UNA X NUESTRA se descartó: no se puede comprobar desde aquí si
+   Yandex lo permite —su documentación está bloqueada por el proxy, igual que
+   Google y el Cervantes— e interferir con cómo se sirve un anuncio es de las
+   cosas que cuestan la cuenta.
+
+   `absolute` sin ningún ancestro posicionado se resuelve contra el bloque
+   inicial, que está anclado al ORIGEN DEL DOCUMENTO: por eso `top` cuenta
+   desde arriba del todo y el anuncio scrollea. Con `fixed` contaba desde el
+   borde de la ventana, que es lo que lo dejaba clavado. El `max-height` en
+   `vh` se queda: limita la torre a una pantalla para que no crezca sin fin. */
 @media(min-width:70rem){
-  .lateral{display:block;position:fixed;z-index:5;
+  .lateral{display:block;position:absolute;z-index:5;
     top:calc(var(--alto-cabecera,3.5rem) + 1.2rem);
     left:calc(50% + var(--ancho)/2 + 1.25rem);
     width:min(300px,calc(50vw - var(--ancho)/2 - 2.5rem));
