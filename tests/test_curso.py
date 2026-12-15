@@ -3871,10 +3871,19 @@ class TestElAnuncioFlotante(unittest.TestCase):
                      []):
             cfg["yandex"] = {"bloques": {}, "flotantes": malo}
             self.assertEqual(construir_sitio.anuncios_flotantes(cfg), "", repr(malo))
+        # Lo que importa no es que desaparezcan ciertas palabras —las letras
+        # sueltas dentro de una cadena JSON son inertes— sino que no se pueda
+        # SALIR de la cadena: sin comillas, espacios ni paréntesis no hay
+        # forma de cerrar el valor y escribir código detrás.
         cfg["yandex"] = {"bloques": {}, "flotantes": self._flotante(id='x" onload="alert(1)')}
         salida = construir_sitio.anuncios_flotantes(cfg)
-        self.assertNotIn("onload", salida)
-        self.assertNotIn('"x"', salida)
+        cfg["yandex"] = {"bloques": {}, "flotantes": self._flotante(id="limpio")}
+        limpia = construir_sitio.anuncios_flotantes(cfg)
+        self.assertIn('"blockId":"xonloadalert1"', salida)
+        self.assertEqual(salida.count('"'), limpia.count('"'),
+                         "el veneno no puede añadir ni una comilla")
+        self.assertEqual(salida.replace("xonloadalert1", "limpio"), limpia,
+                         "la llamada tiene que quedar idéntica salvo el id saneado")
 
     def test_cada_bloque_es_de_una_sola_plataforma(self):
         """`touch` no sale en escritorio y `desktop` no sale en móvil, sin
