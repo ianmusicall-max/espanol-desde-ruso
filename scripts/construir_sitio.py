@@ -790,6 +790,29 @@ input[type=checkbox]{margin-inline-end:.45rem}
 
 /* ---- anuncios, pie, cookies ---- */
 .anuncio{margin:2rem 0;text-align:center;min-height:1px}
+/* El lateral: el margen de la derecha en escritorio, que hoy está vacío.
+   La columna de lectura son 44rem a propósito —más de ~75 caracteres por
+   línea se lee peor—, así que en una pantalla ancha sobran cientos de
+   píxeles a cada lado y no le quitan sitio a nada.
+
+   NACE OCULTO y solo aparece cuando de verdad cabe: el ancho se calcula
+   contra lo que queda libre (`50vw` menos media columna menos el aire), y
+   por debajo de 70rem no se dibuja. Sin ese corte, en una tableta se
+   montaría encima del texto, que es lo contrario de por qué se eligió este
+   formato.
+
+   FIJO Y NO ESTÁTICO porque eso es lo que paga: queda a la vista los 30
+   minutos que dura la lección en vez de perderse al primer scroll. El
+   `max-height` lo deja por encima de la banda de cookies y del pie. */
+.lateral{display:none}
+@media(min-width:70rem){
+  .lateral{display:block;position:fixed;z-index:5;
+    top:calc(var(--alto-cabecera,3.5rem) + 1.2rem);
+    left:calc(50% + var(--ancho)/2 + 1.25rem);
+    width:min(300px,calc(50vw - var(--ancho)/2 - 2.5rem));
+    max-height:calc(100vh - var(--alto-cabecera,3.5rem) - 9rem);overflow:hidden}
+  .lateral .anuncio{margin:0}
+}
 .anuncio::before{content:attr(data-etiqueta);display:block;font-family:Onest,ui-sans-serif,system-ui,sans-serif;
   font-size:.64rem;color:var(--tenue);text-transform:uppercase;letter-spacing:.09em;margin-bottom:.3rem}
 footer.sitio{border-top:1px solid var(--linea);padding:1.6rem 0 3rem;
@@ -2437,6 +2460,22 @@ TIPOS_FLOTANTES = ("floorAd", "topAd", "fullscreen")
 PLATAFORMAS_FLOTANTES = ("touch", "desktop")
 
 
+def anuncio_lateral(cfg: dict) -> str:
+    """El bloque del margen derecho, en escritorio.
+
+    Es un Banner normal —contenedor y `renderTo`, como los del texto— y lo
+    único propio es dónde se coloca: fuera de la columna de lectura, en el
+    espacio que hoy está vacío. Por eso no va en el cuerpo de la página sino
+    aquí, envuelto en su `<aside>`: metido en el flujo del texto empujaría la
+    lección hacia abajo, que es justo lo que no se quiere.
+
+    Quién lo ve y quién no lo decide el CSS (`.lateral`), no esta función:
+    por debajo de 70rem no se dibuja, porque ahí no hay margen donde ponerlo
+    y se montaría encima del texto."""
+    trozo = anuncio(cfg, "lateral")
+    return f'<aside class="lateral" aria-hidden="true">{trozo}</aside>' if trozo else ""
+
+
 def anuncios_flotantes(cfg: dict) -> str:
     """Los bloques que se posicionan solos sobre la página (Floor Ad y
     compañía), en vez de ocupar un hueco del contenido.
@@ -2805,6 +2844,7 @@ def pagina(cfg, t, idiomas, idioma, titulo, cuerpo, *, descripcion="", pagina_id
 {f'<script>window.CURSO_QUIZ={json.dumps(quiz, ensure_ascii=False)};{QUIZ_JS}</script>' if quiz else ""}
 {f'<script>window.CURSO_HUECOS={json.dumps({"ejercicios": huecos, "t": t["huecos"]}, ensure_ascii=False)};{HUECOS_JS}</script>' if huecos else ""}
 {f'<script>{CASILLA_JS}</script>' if 'hueco-escribir' in cuerpo else ""}
+{anuncio_lateral(cfg) if 'class="anuncio"' in cuerpo else ""}
 {anuncios_flotantes(cfg) if 'class="anuncio"' in cuerpo else ""}
 </body>
 </html>"""

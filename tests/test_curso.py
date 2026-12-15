@@ -3814,6 +3814,58 @@ class TestLaClaveDeLosEjercicios(unittest.TestCase):
         self.assertIn(f'data-ocultar="{html.escape(L["clave_ocultar"])}"', p)
 
 
+class TestElAnuncioLateral(unittest.TestCase):
+    """El bloque del margen derecho, en escritorio.
+
+    Vive fuera de la columna de lectura, así que lo que se vigila es que no
+    se meta dentro: ni en el flujo del texto (empujaría la lección) ni
+    encima de él en una pantalla donde no quepa."""
+
+    BLOQUE = "R-A-20290424-4"
+
+    def _con(self, lateral):
+        cfg = copy.deepcopy(construir_sitio.cargar_config())
+        cfg["adsense"] = {"cliente": "", "bloques": {}}
+        cfg["analitica"] = {"google": ""}
+        cfg["yandex"] = {"bloques": {"pie": "R-A-x", "lateral": lateral}, "flotantes": []}
+        destino = pathlib.Path(tempfile.mkdtemp())
+        construir_sitio.construir(destino, cfg, construir_sitio.cargar_textos())
+        return destino
+
+    def test_va_fuera_del_cuerpo_y_solo_donde_hay_anuncios(self):
+        destino = self._con(self.BLOQUE)
+        leccion = (destino / "semana-01" / "dia-1.html").read_text(encoding="utf-8")
+        self.assertIn(f'<aside class="lateral" aria-hidden="true">', leccion)
+        self.assertIn(self.BLOQUE, leccion)
+        # Fuera de <main>: dentro empujaría la lección hacia abajo.
+        self.assertGreater(leccion.index('class="lateral"'), leccion.index("</main>"))
+        for limpia in ("privacy.html", "kontakt.html"):
+            self.assertNotIn(self.BLOQUE, (destino / limpia).read_text(encoding="utf-8"), limpia)
+
+    def test_sin_bloque_no_queda_un_aside_vacio(self):
+        leccion = (self._con("") / "semana-01" / "dia-1.html").read_text(encoding="utf-8")
+        self.assertNotIn('class="lateral"', leccion)
+
+    def test_nace_oculto_y_el_corte_deja_sitio_de_verdad(self):
+        """La cuenta que decide si el lateral se monta encima del texto.
+
+        Por debajo del corte no se dibuja; justo en el corte tiene que quedar
+        un ancho utilizable. Si alguien baja el umbral o ensancha la columna
+        sin mirar, el anuncio se comería el margen y después la lección — y
+        eso no se ve hasta abrirlo en una pantalla de ese tamaño."""
+        css = construir_sitio.CSS
+        self.assertIn(".lateral{display:none}", css,
+                      "tiene que nacer oculto: sin el corte se dibuja en el móvil")
+        ancho = float(re.search(r"--ancho:(\d+(?:\.\d+)?)rem", css).group(1))
+        corte = float(re.search(r"@media\(min-width:(\d+(?:\.\d+)?)rem\)\{\s*\.lateral\{display:block",
+                                css).group(1))
+        aire = float(re.search(r"width:min\(300px,calc\(50vw - var\(--ancho\)/2 - (\d+(?:\.\d+)?)rem\)\)",
+                               css).group(1))
+        libre = (corte / 2 - ancho / 2 - aire) * 16   # px disponibles en el corte
+        self.assertGreaterEqual(libre, 160,
+                                f"en el corte quedan {libre:.0f}px: no entra ni un rascacielos")
+
+
 class TestElAnuncioFlotante(unittest.TestCase):
     """El Floor Ad: la barra fija al borde de la pantalla.
 

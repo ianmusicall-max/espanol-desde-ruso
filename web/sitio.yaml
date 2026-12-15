@@ -100,6 +100,7 @@ yandex:
     cabecera: "R-A-20290424-1"   # el bloque de arriba, debajo del título
     dentro: ""         # entre la teoría y los ejercicios — vacía a propósito
     pie: "R-A-20290424-2"        # al final del texto
+    lateral: "R-A-20290424-4"    # el margen derecho, solo en escritorio
   # Los que se posicionan SOLOS sobre la página, en vez de ocupar un hueco
   # del texto. No son una ranura más: un Floor Ad es una capa fija al borde
   # de la pantalla, así que su llamada no lleva `renderTo` y no se le dibuja
