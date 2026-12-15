@@ -7473,10 +7473,15 @@ class TestFacebookPalabra(unittest.TestCase):
         self.assertIn("https://ejemplo.com/semana-", cuerpo,
                       "el enlace tiene que ir desnudo para que sea pulsable")
 
-    def test_el_reparto_es_el_MISMO_que_el_de_telegram(self):
-        """Si cada red eligiera por su cuenta, un día Telegram enseñaría el
-        vídeo y Facebook la foto y nadie sabría por qué. La decisión vive en
-        `palabra_del_dia.toca_video`, una sola función."""
+    def test_el_formato_lo_decide_la_MISMA_funcion_que_en_telegram(self):
+        """Si cada red lo decidiera por su cuenta, el día que una cambie la
+        otra se quedaría atrás y nadie sabría por qué. La decisión vive en
+        `palabra_del_dia.toca_video`, una sola función.
+
+        Que en producción salgan distintos —Telegram en vídeo y Facebook en
+        foto— NO contradice esto y es deliberado: lo decide
+        `TARJETA_SOCIAL_FOTO`, que el paso de Facebook del flujo pone porque
+        Meta quiere una imagen, y el de Telegram no desde el 2026-12-15."""
         import tempfile
 
         p = self._p()
@@ -7583,14 +7588,22 @@ class TestFacebookPalabra(unittest.TestCase):
 
     def test_un_fallo_que_no_es_del_video_no_se_tapa(self):
         """La reserva es para el mp4 y nada más: si Meta rechaza la foto, el
-        post no salió y hay que enterarse."""
+        post no salió y hay que enterarse.
+
+        El camino de la foto se fuerza con `TARJETA_SOCIAL_FOTO`, que es
+        exactamente lo que hace el paso de Facebook del flujo. Antes se
+        buscaba un número impar, y eso dejó de existir el 2026-12-15, cuando
+        Telegram pasó a llevar la voz en TODAS: no quedaba ningún número que
+        diera foto y la prueba moría con `StopIteration`."""
+        import unittest.mock
 
         def espia(camino, campos, archivos):
             raise self.fb.FacebookDijoQueNo("(#200) nope")
 
-        n = next(i for i in range(1, 9) if not self.tg.toca_video(i))
-        with self.assertRaises(self.fb.FacebookDijoQueNo):
-            self.fb.publicar(self._p(), "x", "t", "123", n, enviar=espia)
+        with unittest.mock.patch.dict(os.environ, {"TARJETA_SOCIAL_FOTO": "1"}):
+            self.assertFalse(self.tg.toca_video(2), "no se forzó el camino de la foto")
+            with self.assertRaises(self.fb.FacebookDijoQueNo):
+                self.fb.publicar(self._p(), "x", "t", "123", 2, enviar=espia)
 
     def test_preguntar_de_quien_es_el_token_nunca_tumba_nada(self):
         """Es un diagnóstico y corre cuando algo YA falló: si tampoco se
